@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { PageIntro } from "@/components/site/parts";
-import { bigBtn } from "@/components/site/BotForge";
+import { bigBtn, Mascot } from "@/components/site/BotForge";
 import { field, TeamForm, type Saved as FormSaved } from "@/components/site/BotForgeTeamForm";
 import { botForgeApi, isContest, payNote, paymentsOpen, upiLink, upiReady } from "@/lib/bot-forge";
 import { qrPath } from "@/lib/certificate-svg";
@@ -136,7 +136,11 @@ function Registered({ done, onAgain }: { done: Done; onAgain: () => void }) {
   const c = contestBySlug(done.contest)!;
   return (
     <div className="space-y-6">
-      <div role="status" className="border-2 border-border bg-card p-5 shadow-hard-violet">
+      <div
+        role="status"
+        className="relative overflow-hidden border-2 border-border bg-card p-5 shadow-hard-violet"
+      >
+        <Mascot className="float-right -mr-1 -mt-1 ml-3 w-24 sm:w-32" />
         <p className="font-pixel text-[10px] text-primary">STEP 1 DONE: YOU ARE REGISTERED</p>
         <p className="mt-2 text-2xl font-black">
           {done.name} is in {c.title}.
