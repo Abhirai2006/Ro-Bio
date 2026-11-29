@@ -1,7 +1,7 @@
 // The pieces the Bot Forge pages share: the prize banner, the register button, the contest cards with the
 // poster's robots moving on the blueprint mesh, the day's schedule and the rules.
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Window } from "@/components/site/parts";
 import { botForgeApi, registrationState, type RuleSection } from "@/lib/bot-forge";
 import {
@@ -264,7 +264,9 @@ export function ContestCards() {
             </div>
             <ContestArt slug={c.slug} className="aspect-[16/9] border-b-2 border-border" />
             <div className="flex flex-1 flex-col p-4">
-              <h3 className="font-display text-2xl font-black">{c.title}</h3>
+              <h3>
+                <ContestTitle slug={c.slug} className="h-24" />
+              </h3>
               <p className="mt-1 text-muted-foreground">{c.pitch}</p>
               <div className="mt-4">
                 <PrizePair c={c} />
@@ -360,5 +362,94 @@ export function SectionHead({
         {children}
       </h2>
     </>
+  );
+}
+
+/**
+ * An event's title as the Design squad drew it, on a white plate so it looks the same in light and dark mode.
+ * Put it inside the heading: the picture's alt text is the event's name, so the heading still reads "Robo Sumo".
+ */
+export function ContestTitle({ slug, className = "" }: { slug: ContestSlug; className?: string }) {
+  const t = botForgeInfo.art.titles[slug];
+  const name = botForgeInfo.contests.find((c) => c.slug === slug)?.title ?? "";
+  return (
+    <span className={`inline-block border-2 border-border bg-white p-2 shadow-hard ${className}`}>
+      <img src={t.src} alt={name} width={t.w} height={t.h} className="block h-full w-auto" />
+    </span>
+  );
+}
+
+/**
+ * The tall Bot Forge banner, hung from a rod. It unrolls as the page scrolls to it and stays down once it has
+ * dropped. With reduced motion it is simply hung, fully down.
+ */
+export function BannerDrop({ className = "" }: { className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.style.setProperty("--drop", "1");
+      el.dataset["dropped"] = "1";
+      return;
+    }
+    let most = 0;
+    let frame = 0;
+    const tick = () => {
+      frame = 0;
+      const top = el.getBoundingClientRect().top;
+      const vh = window.innerHeight;
+      // It starts to unroll when the rod comes up into view and is all the way down when the rod nears the top.
+      const p = Math.min(1, Math.max(0, (vh * 0.92 - top) / (vh * 0.62)));
+      if (p <= most) return;
+      most = p;
+      el.style.setProperty("--drop", p.toFixed(3));
+      if (p >= 1) {
+        el.dataset["dropped"] = "1";
+        window.removeEventListener("scroll", ask);
+      }
+    };
+    const ask = () => {
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+    tick();
+    window.addEventListener("scroll", ask, { passive: true });
+    window.addEventListener("resize", ask);
+    return () => {
+      window.removeEventListener("scroll", ask);
+      window.removeEventListener("resize", ask);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  const b = botForgeInfo.art.banner;
+  return (
+    <figure ref={ref} className={`bf-drop ${className}`} data-dropped="0">
+      <div className="bf-drop-rod" aria-hidden="true" />
+      <div className="bf-drop-roll" aria-hidden="true" />
+      <div className="bf-drop-cloth">
+        <img
+          src={b.src}
+          alt="The Bot Forge banner: the RO-BIO name, the Bot Forge title, the crest with the poster's robots, and the Shark Tank, Robo Sumo and Robo Race titles."
+          width={b.w}
+          height={b.h}
+          loading="lazy"
+        />
+      </div>
+    </figure>
+  );
+}
+
+/** The club mascot sticker. Decoration only: the RO-BIO logo stays the uploaded one. */
+export function Mascot({ className = "" }: { className?: string }) {
+  const m = botForgeInfo.art.mascot;
+  return (
+    <img
+      src={m.src}
+      alt=""
+      width={m.w}
+      height={m.h}
+      loading="lazy"
+      className={`pointer-events-none h-auto select-none ${className}`}
+    />
   );
 }
