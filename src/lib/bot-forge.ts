@@ -1,4 +1,4 @@
-// Bot Forge: the draft rules, the team form's checks and the UPI payment link. The numbers (team sizes, kits,
+// Bot Forge: the rules, the team form's checks and the UPI payment link. The numbers (team sizes, kits,
 // prizes, fee, dates) come from botForgeInfo in src/lib/site.ts, so a change there shows up here too.
 // The same checks run in the browser and on the server, so the form and the API never disagree.
 import { BRANCHES, cleanEmail, cleanPersonName, isEmail, tidyNameCase } from "@/lib/certificates";
@@ -9,6 +9,7 @@ import {
   contestBySlug,
   registrationNow,
   rupees,
+  todayInIndia,
   type Contest,
   type ContestSlug,
 } from "@/lib/site";
@@ -25,20 +26,84 @@ export const TEAM_NAME_MAX = 40;
 
 export type RuleSection = { title: string; points: string[] };
 
-const kitLines = (c: Contest): string[] =>
-  c.kits
-    ? [
-        `The club has ${c.kits} kits for ${c.title}. They go to the first ${c.kits} teams that ask for one when they register. Every other team brings its own components and materials.`,
-        "If your team damages any part of a club kit, your team pays for it.",
-      ]
-    : [];
+/** Robo Race time penalties, in seconds, added to a run's time. The referee page counts them. */
+export const RACE_PENALTIES = [
+  { key: "wheel", secs: 5, what: "one wheel goes off the track" },
+  {
+    key: "track",
+    secs: 20,
+    what: "the whole robot leaves the track. It restarts from the last checkpoint, and the clock keeps running",
+  },
+  { key: "touch", secs: 30, what: "anyone touches the robot without the referee's say" },
+  { key: "skip", secs: 30, what: "the robot skips an obstacle" },
+] as const;
+export type PenaltyKey = (typeof RACE_PENALTIES)[number]["key"];
+
+/** Shark Tank marks, out of 100. The judge's page uses the same list. */
+export const SHARK_MARKS = [
+  {
+    key: "problem",
+    title: "Problem and idea",
+    max: 30,
+    ask: "Is the problem real and clearly explained, and is the idea fresh?",
+  },
+  {
+    key: "feasibility",
+    title: "Technical feasibility",
+    max: 30,
+    ask: "Could it actually be built, and does the team know how?",
+  },
+  { key: "impact", title: "Real world impact", max: 20, ask: "Who would it help, and how much?" },
+  {
+    key: "pitch",
+    title: "Pitch and answers",
+    max: 20,
+    ask: "A clear, confident pitch, and straight answers to the judge.",
+  },
+] as const;
+export type SharkKey = (typeof SHARK_MARKS)[number]["key"];
+
+const { build } = botForgeInfo;
+const pointsLine = (unit: string) =>
+  `The first ${build.points.length} teams done get ${build.points.slice(0, -1).join(", ")} and ${build.points.at(-1)} ${unit}.`;
+
+const kitSection = (c: Contest): RuleSection => ({
+  title: "The club kit",
+  points: [
+    `The club has ${c.kits} kits for ${c.title}. They go to the first ${c.kits} teams that ask for one when they register.`,
+    `A club kit is the inner working frame only: ${botForgeInfo.kit.map((k) => `${k.n} ${k.what}`).join(", ")}.`,
+    `Every team makes its own outer shell for its robot, from ${botForgeInfo.shellFrom}.`,
+    "You may add your own parts to a club kit, as long as the robot still follows these rules.",
+    "A team without a club kit brings its own parts. Any parts are fine, as long as the robot follows these rules.",
+    "Give the kit back to the club after the event. If your team damages any part of it, your team pays for it.",
+  ],
+});
+
+const bringSection: RuleSection = { title: "What every team brings", points: botForgeInfo.bring };
+
+const buildingSection = (what: string): RuleSection => ({
+  title: "Building it",
+  points: [
+    "Every robot is built at the venue on the day, in the build time after the inauguration. Bring your parts loose, not already put together.",
+    `Every robot is checked for weight and voltage before its first ${what}. A robot that fails can be fixed and checked again.`,
+    `When your robot is finished and passes the check, a coordinator marks your team done building. ${pointsLine("build points")}`,
+    `The coordinators also give every robot look marks out of ${build.lookMax}, for how good it looks.`,
+    `A team that is not done building when the events start at 2 pm can still take part, with no build points and 0 look marks.`,
+  ],
+});
+
+const robotPoints = (c: Contest) => [
+  `It weighs ${c.maxKg} kg or less, battery included. There is no size limit.`,
+  "Electric power only, at no more than 12 V nominal.",
+  `Its shell is made by your team, from ${botForgeInfo.shellFrom}.`,
+];
 
 const fair = [
   "Misconduct, damaging the venue or another team's robot, or ignoring the referee can get a team disqualified.",
   "The referee's decision is final.",
 ];
 
-/** The draft rules for each contest. */
+/** The rules for each contest. */
 export function contestRules(slug: ContestSlug): RuleSection[] {
   const c = contestBySlug(slug)!;
   if (slug === "robo-sumo")
@@ -46,26 +111,29 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
       {
         title: "The robot",
         points: [
-          "It fits inside a 25 x 25 x 25 cm box at all times, including any part that moves or opens out.",
-          "It weighs 3 kg or less, battery included.",
-          "Electric power only, at no more than 12 V nominal.",
+          ...robotPoints(c),
           "It can be autonomous, wired or wireless. A wire must stay slack through the whole match.",
           "Not allowed: weapons, sharp or pinching parts, flipping parts, anything fired or thrown, liquids, fire, smoke, signal jammers, or any part made to damage the other robot or the ring.",
         ],
       },
-      {
-        title: "Building it",
-        points: [
-          "You build your robot at the venue on the day, in the build time after the inauguration.",
-          ...kitLines(c),
-          "Every robot is checked for size, weight and voltage before its first match. A robot that fails can be fixed and checked again.",
-        ],
-      },
+      kitSection(c),
+      bringSection,
+      buildingSection("match"),
       {
         title: "The ring",
         points: [
           "A circular ring about 150 cm across, with a clear boundary line.",
           "A robot is out the moment any part of it, even one wheel, crosses the boundary line.",
+        ],
+      },
+      {
+        title: "The bracket",
+        points: [
+          "Matches run as a knockout bracket of paid teams: the winner goes through and the loser is out.",
+          "Your build score is your build points plus your look marks.",
+          "Unless the number of teams is 2, 4, 8, 16 and so on, some teams get a bye: they skip round 1 and go straight to round 2. The byes go to the best build scores. If two teams have the same build score, the one that finished building first goes ahead.",
+          "Every other pairing is drawn at random.",
+          "The winner of the final comes first. The other finalist comes second.",
         ],
       },
       {
@@ -76,7 +144,6 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
           "If neither robot is out when time runs out, up to 2 sudden death restarts are played. If there is still no result, the referee picks the winner on control and dominance.",
           "Once your robot is in the ring, nobody touches it unless the referee says so.",
           "If one robot stops working, the other one wins the match. If both stop, both teams get 2 minutes to fix them. If neither can fight after that, both teams are out.",
-          "Matches run as a knockout bracket: the winner goes through and the loser is out.",
         ],
       },
       { title: "Fair play", points: fair },
@@ -87,20 +154,13 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
         title: "The robot",
         points: [
           "Manually controlled, wired or wireless. If it is wireless, each team uses its own channel so remotes do not clash.",
-          "It fits inside a 20 x 15 x 15 cm box.",
-          "It weighs 1.5 kg or less, battery included.",
-          "Electric power only, at no more than 12 V nominal.",
+          ...robotPoints(c),
           "Not allowed: any part made to block or damage the track, sharp or sticking out parts, and anything fired or thrown.",
         ],
       },
-      {
-        title: "Building it",
-        points: [
-          "You build your robot at the venue on the day, in the build time after the inauguration.",
-          ...kitLines(c),
-          "Every robot is checked for size, weight and voltage before its first run.",
-        ],
-      },
+      kitSection(c),
+      bringSection,
+      buildingSection("run"),
       {
         title: "The track",
         points: [
@@ -111,25 +171,28 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
       {
         title: "The run",
         points: [
-          "One team at a time, against the clock. The clock starts when your robot leaves the start line and stops when it fully crosses the finish line.",
+          "Paid teams run one at a time, against the clock. The clock starts when your robot leaves the start line and stops when it fully crosses the finish line.",
           "Each team gets 2 runs. The faster one counts.",
           "Up to 2 members control and handle the robot. The rest of the team waits outside the track area.",
-          "A robot that does not move for 3 minutes is out of that run.",
+          "A robot that does not move for 3 minutes is out of that run, and that run does not count.",
         ],
       },
       {
         title: "Penalties, added to your time",
+        points: RACE_PENALTIES.map((p) => `${p.secs} seconds: ${p.what}.`),
+      },
+      {
+        title: "Time off for building and looks",
         points: [
-          "5 seconds: one wheel goes off the track.",
-          "20 seconds: the whole robot leaves the track. It restarts from the last checkpoint, and the clock keeps running.",
-          "30 seconds: anyone touches the robot without the referee's say.",
-          "30 seconds: the robot skips an obstacle.",
+          `Build points come off your time as seconds. ${pointsLine("seconds off")}`,
+          `Every look mark takes ${build.raceSecondsPerLookMark} more second${build.raceSecondsPerLookMark === 1 ? "" : "s"} off.`,
         ],
       },
       {
         title: "Winning",
         points: [
-          "The fastest time after penalties wins. If two teams tie, they run once more.",
+          "Your time is your faster run, with its penalties, minus your time off. The fastest time wins.",
+          "If two teams tie for a prize, they run once more, and the faster of that run goes ahead.",
           ...fair,
         ],
       },
@@ -145,18 +208,14 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
       ],
     },
     {
-      title: "Marks, out of 100",
-      points: [
-        "Problem and idea: 30. Is the problem real and clearly explained, and is the idea fresh?",
-        "Technical feasibility: 30. Could it actually be built, and does the team know how?",
-        "Real world impact: 20. Who would it help, and how much?",
-        "Pitch and answers: 20. A clear, confident pitch, and straight answers to the judge.",
-      ],
+      title: `Marks, out of ${SHARK_MARKS.reduce((n, m) => n + m.max, 0)}`,
+      points: SHARK_MARKS.map((m) => `${m.title}: ${m.max}. ${m.ask}`),
     },
     {
       title: "Fair play",
       points: [
         "The idea and the slides must be your team's own work.",
+        "If two teams have the same marks, the judge decides which goes ahead.",
         "The judge's decision is final.",
       ],
     },
@@ -172,10 +231,9 @@ export function generalRules(): string[] {
     `Open to ${botForgeInfo.openTo}. Bring your college ID card.`,
     `Teams of ${sizes}.`,
     "Each team enters one event only, and each student is in one team only.",
-    `The entry fee is ${rupees(botForgeInfo.fee)} per team, paid by UPI when you register. It is not refundable.`,
+    `The entry fee is ${rupees(botForgeInfo.fee)} per team, paid by UPI when you register. It is not refundable. Only paid teams take part.`,
     `Register on this website by ${botForgeInfo.closesLabel}.`,
     `Every participant gets ${botForgeInfo.forEveryone}.`,
-    "The club may change these rules before the event. The final rules go up on this site.",
   ];
 }
 
@@ -210,6 +268,8 @@ export type Team = NewTeam & {
   utr: string;
   pay: PayStatus;
   addedAt: number;
+  /** Added by the admin at the venue on the day, not through the form. */
+  spot: boolean;
 };
 
 /** A team name with single spaces and no odd characters, or "" when there is nothing left. */
@@ -305,6 +365,10 @@ export const registrationState = (now = Date.now()) => registrationNow(botForge,
 export const paymentsOpen = (now = Date.now()) =>
   now >= Date.parse(botForge.opensAt ?? "") && now < Date.parse(botForgeInfo.paymentsCloseAt);
 
+/** True on the day of Bot Forge (India time), when the admin page can add spot entries at the venue. */
+export const spotEntryOpen = (now = Date.now()) =>
+  !!botForge.date && todayInIndia(new Date(now)) === botForge.date;
+
 /** True once the President's UPI ID is filled in, in site.ts. */
 export const upiReady = () => !!botForgeInfo.upi.id.trim();
 
@@ -331,12 +395,14 @@ export async function botForgeApi<T>(
   path: string,
   init: RequestInit = {},
   passcode?: string,
+  /** Which passcode it is: the admin's, or the one the referees and the judge share. */
+  as: "admin" | "judge" = "admin",
 ): Promise<T> {
   const res = await fetch(`/api/bot-forge/${path}`, {
     ...init,
     headers: {
       "content-type": "application/json",
-      ...(passcode ? { "x-admin-passcode": passcode } : {}),
+      ...(passcode ? { [`x-${as}-passcode`]: passcode } : {}),
       ...(init.headers ?? {}),
     },
   });
@@ -357,6 +423,7 @@ export function teamsSheet(teams: Team[]): string[][] {
     "Leader WhatsApp",
     "Leader email",
     "Club kit",
+    "Entry",
     "UTR",
     "Payment",
     "Registered at",
@@ -371,6 +438,7 @@ export function teamsSheet(teams: Team[]): string[][] {
     t.phone,
     t.email,
     t.kit ? "Yes" : "No",
+    t.spot ? "Spot entry" : "Online",
     t.utr,
     PAY_LABEL[t.pay],
     new Date(t.addedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
