@@ -35,12 +35,13 @@ describe("club facts", () => {
       [3, 4],
     ]);
   });
-  it("opens Bot Forge registration at 10 am on 30 Nov and closes it at midnight after 6 Dec", () => {
+  it("opens Bot Forge registration at 10 am on 30 Nov and closes it at midnight after 7 Dec", () => {
     const at = (iso: string) => registrationNow(botForge, Date.parse(iso));
     expect(at("2026-11-30T09:59:00+05:30")).toBe("coming-soon");
     expect(at("2026-11-30T10:00:00+05:30")).toBe("open");
-    expect(at("2026-12-06T23:59:00+05:30")).toBe("open");
-    expect(at("2026-12-07T00:00:00+05:30")).toBe("closed");
+    expect(at("2026-12-07T23:59:00+05:30")).toBe("open");
+    expect(at("2026-12-08T00:00:00+05:30")).toBe("closed");
+    expect(botForgeInfo.closesLabel).toBe("Mon 7 Dec, 11:59 pm");
     expect(registrationNow({ registration: "none" })).toBe("none");
   });
   it("counts days from club start", () => {
