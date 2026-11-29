@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   ContestArt,
+  ContestTitle,
+  Mascot,
   MechCorners,
   plainBtn,
   useResults,
@@ -40,7 +42,7 @@ function ResultsPage() {
             </Link>{" "}
             / RESULTS
           </p>
-          <div className="mt-3 flex items-center gap-4">
+          <h1 className="mt-4 flex flex-wrap items-center gap-4">
             <img
               src={botForgeInfo.art.crest}
               alt=""
@@ -48,8 +50,17 @@ function ResultsPage() {
               height={584}
               className="h-16 w-auto md:h-24"
             />
-            <h1 className="text-4xl font-black leading-[1.05] md:text-6xl">Bot Forge results</h1>
-          </div>
+            <span className="inline-block border-2 border-border bg-white px-3 py-2 shadow-hard">
+              <img
+                src={botForgeInfo.art.wordmark.src}
+                alt="Bot Forge"
+                width={botForgeInfo.art.wordmark.w}
+                height={botForgeInfo.art.wordmark.h}
+                className="block h-12 w-auto sm:h-16 md:h-20"
+              />
+            </span>
+            <span className="text-4xl font-black leading-none md:text-6xl">results</span>
+          </h1>
           <p className="mt-4 font-display text-xl font-bold text-primary">{eventDate(botForge)}</p>
           <p className="mt-2 max-w-2xl text-lg text-muted-foreground">
             First and second place in every event. Tap a team to see who is in it.
@@ -61,14 +72,18 @@ function ResultsPage() {
         {!results ? (
           <p className="font-pixel text-sm text-primary">LOADING…</p>
         ) : !results.published ? (
-          <div className="border-2 border-border bg-card p-6 shadow-hard">
-            <p className="font-pixel text-[11px] text-primary">COMING SOON</p>
-            <p className="mt-2 text-2xl font-black">
-              The results go up after the prize distribution at {prizesAt} on {eventDate(botForge)}.
-            </p>
-            <p className="mt-2 text-muted-foreground">
-              This page updates by itself. Keep it open, or come back later.
-            </p>
+          <div className="flex flex-col items-start gap-6 border-2 border-border bg-card p-6 shadow-hard sm:flex-row sm:items-center">
+            <Mascot className="w-32 shrink-0 sm:w-40" />
+            <div>
+              <p className="font-pixel text-[11px] text-primary">COMING SOON</p>
+              <p className="mt-2 text-2xl font-black">
+                The results go up after the prize distribution at {prizesAt} on{" "}
+                {eventDate(botForge)}.
+              </p>
+              <p className="mt-2 text-muted-foreground">
+                This page updates by itself. Keep it open, or come back later.
+              </p>
+            </div>
           </div>
         ) : (
           <ul className="grid gap-6 md:grid-cols-3">
@@ -76,13 +91,12 @@ function ResultsPage() {
               const c = contestBySlug(p.contest);
               if (!c) return null;
               return (
-                <li
-                  key={p.contest}
-                  className="flex flex-col border-2 border-border bg-card shadow-hard"
-                >
-                  <ContestArt slug={c.slug} className="aspect-[16/9] border-b-2 border-border" />
-                  <div className="flex flex-1 flex-col gap-3 p-4">
-                    <h2 className="font-display text-2xl font-black">{c.title}</h2>
+                <li key={p.contest} className="bf-framed flex flex-col bg-card">
+                  <ContestArt slug={c.slug} className="aspect-[16/9] border-2 border-border" />
+                  <div className="flex flex-1 flex-col gap-3 pt-4">
+                    <h2>
+                      <ContestTitle slug={c.slug} className="h-20" />
+                    </h2>
                     {p.places.length ? (
                       p.places.map((pl) => (
                         <Winner key={pl.place} pl={pl} prize={c.prizes[pl.place - 1] ?? 0} />
