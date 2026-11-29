@@ -9,6 +9,7 @@ import {
   SectionHead,
   ContestArt,
   ContestTitle,
+  BannerDrop,
 } from "@/components/site/BotForge";
 import { SharkBurst } from "@/components/site/SharkBurst";
 import { contestRules, generalRules, isContest } from "@/lib/bot-forge";
@@ -113,6 +114,15 @@ function ContestPage() {
           </span>
         </div>
       </section>
+
+      {botForgeInfo.art.eventBanners[c.slug] && (
+        <section className="overflow-x-clip px-4 pt-16" aria-label={`The ${c.title} banner`}>
+          <BannerDrop
+            banners={[botForgeInfo.art.eventBanners[c.slug]!]}
+            className="mx-auto w-60 sm:w-72"
+          />
+        </section>
+      )}
 
       <section className="mx-auto max-w-6xl px-4 pt-16" aria-labelledby="rules-h">
         <SectionHead label={`${c.title.toUpperCase()} RULES`} id="rules-h">
