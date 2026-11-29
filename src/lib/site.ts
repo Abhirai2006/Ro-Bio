@@ -136,6 +136,20 @@ export const botForgeInfo = {
     /** The two line-art mechs from the poster's top corners. They peek in at the top of the pages. */
     mechLeft: "/events/bot-forge/mech-left.webp",
     mechRight: "/events/bot-forge/mech-right.webp",
+    /** Each event's title art (on white, as drawn). The sumo art says SUMO ROBO; the event is still Robo Sumo. */
+    titles: {
+      "robo-sumo": { src: "/events/bot-forge/sumo-title.webp", w: 900, h: 587 },
+      "robo-race": { src: "/events/bot-forge/race-title.webp", w: 900, h: 665 },
+      "shark-tank": { src: "/events/bot-forge/shark-title.webp", w: 900, h: 770 },
+    } as Record<ContestSlug, { src: string; w: number; h: number }>,
+    /** The flat BOT FORGE wordmark, on the results page. */
+    wordmark: { src: "/events/bot-forge/wordmark.webp", w: 1000, h: 282 },
+    /** The thin blue frame with corner marks, used as the border of the winner cards. */
+    frame: "/events/bot-forge/frame.webp",
+    /** The tall Bot Forge banner that drops down beside the day's schedule. */
+    banner: { src: "/events/bot-forge/banner.webp", w: 700, h: 2100 },
+    /** The club mascot sticker (not the logo: that stays src/assets/robio-logo.jpg). */
+    mascot: { src: "/events/bot-forge/mascot.webp", w: 600, h: 584 },
   },
   /**
    * The 3D shark on the Shark Tank page, and the still picture shown instead on low-power phones and for people
