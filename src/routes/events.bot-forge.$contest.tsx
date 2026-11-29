@@ -8,6 +8,7 @@ import {
   RuleBlock,
   SectionHead,
   ContestArt,
+  ContestTitle,
 } from "@/components/site/BotForge";
 import { SharkBurst } from "@/components/site/SharkBurst";
 import { contestRules, generalRules, isContest } from "@/lib/bot-forge";
@@ -58,7 +59,9 @@ function ContestPage() {
                   BOT FORGE
                 </Link>
               </p>
-              <h1 className="mt-3 text-5xl font-black leading-[1.05] md:text-7xl">{c.title}</h1>
+              <h1 className="mt-4">
+                <ContestTitle slug={c.slug} className="h-32 sm:h-40 md:h-48" />
+              </h1>
               <p className="mt-4 max-w-xl text-lg text-muted-foreground">{c.pitch}</p>
               <div className="mt-6">
                 <PrizePair c={c} />
