@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { JsonLd } from "@/components/site/JsonLd";
 import { VenueMap } from "@/components/site/VenueMap";
 import {
+  BannerDrop,
   ContestCards,
   Coordinators,
   DraftNote,
@@ -150,13 +151,16 @@ function BotForgePage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pt-16" aria-labelledby="day-h">
-        <div className="max-w-3xl">
-          <SectionHead label="ON THE DAY" id="day-h">
-            {eventDate(e)}
-          </SectionHead>
-          <div className="mt-6">
-            <Schedule />
+        <div className="grid items-start gap-10 md:grid-cols-[1fr_15rem] lg:grid-cols-[1fr_17rem]">
+          <div className="max-w-3xl">
+            <SectionHead label="ON THE DAY" id="day-h">
+              {eventDate(e)}
+            </SectionHead>
+            <div className="mt-6">
+              <Schedule />
+            </div>
           </div>
+          <BannerDrop className="mx-auto w-56 sm:w-64 md:w-full" />
         </div>
       </section>
 
