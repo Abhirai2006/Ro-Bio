@@ -324,8 +324,12 @@
  * by the rod blast confetti and flower petals rain down (banner-party.ts), then the banner bounces and sways.
  * The rod, roll, ribbon and poppers are plain shapes; the banner itself is the Design squad's art, untouched.
  */
-.bf-drop {
+/* --drop is set on the group, so every banner in a row falls together */
+.bf-drops {
   --drop: 0;
+  position: relative;
+}
+.bf-drop {
   position: relative;
   padding-top: 26px;
 }
@@ -463,14 +467,14 @@
   left: 15px;
   transform: rotate(24deg);
 }
-.bf-drop[data-state="falling"] .bf-drop-ribbon,
-.bf-drop[data-state="down"] .bf-drop-ribbon {
+.bf-drops[data-state="falling"] .bf-drop-ribbon,
+.bf-drops[data-state="down"] .bf-drop-ribbon {
   opacity: 0;
   transform: translateY(-18px) scale(0.6);
 }
-.bf-drop[data-state="down"] .bf-drop-roll,
-.bf-drop[data-state="down"] .bf-drop-curl,
-.bf-drop[data-state="rolled"] .bf-drop-curl {
+.bf-drops[data-state="down"] .bf-drop-roll,
+.bf-drops[data-state="down"] .bf-drop-curl,
+.bf-drops[data-state="rolled"] .bf-drop-curl {
   opacity: 0;
 }
 /* the party poppers by the ends of the rod, aimed up at the banner */
@@ -486,14 +490,14 @@
   pointer-events: none;
 }
 .bf-popper-left {
-  left: -14%;
+  left: -30px;
   transform: rotate(-38deg);
 }
 .bf-popper-right {
-  right: -14%;
+  right: -30px;
   transform: rotate(38deg);
 }
-.bf-drop[data-state="falling"] .bf-popper {
+.bf-drops[data-state="falling"] .bf-popper {
   animation: bf-pop 1.6s ease-out 1 both;
 }
 @keyframes bf-pop {
@@ -516,25 +520,65 @@
     translate: 0 6px;
   }
 }
-.bf-drop[data-state="down"] .bf-drop-cloth {
-  animation: bf-land 2.6s ease-out 1;
+.bf-drops[data-state="down"] .bf-drop-cloth {
+  animation: bf-land 2.6s ease-out var(--late, 0ms) 1 both;
 }
-/* it lands with a little stretch of the cloth, then swings and settles */
+/* Each lands with a little stretch of the cloth, then swings and settles; neighbours swing opposite ways. */
 @keyframes bf-land {
   0% {
     transform: scaleY(1.025);
   }
   10% {
-    transform: scaleY(0.99) rotate(1.4deg);
+    transform: scaleY(0.99) rotate(calc(1.4deg * var(--dir, 1)));
   }
   35% {
-    transform: rotate(-1deg);
+    transform: rotate(calc(-1deg * var(--dir, 1)));
   }
   60% {
-    transform: rotate(0.5deg);
+    transform: rotate(calc(0.5deg * var(--dir, 1)));
   }
   100% {
     transform: rotate(0deg);
+  }
+}
+/* the scene on an event's card drifts slowly, as if the camera breathes */
+.bf-scene {
+  animation: bf-scene 9s ease-in-out infinite alternate;
+}
+@keyframes bf-scene {
+  from {
+    transform: scale(1) translateY(0);
+  }
+  to {
+    transform: scale(1.05) translateY(-1.5%);
+  }
+}
+/*
+ * A row of banners: on phones two side by side (an odd last one centred under them), on computers all in one
+ * row. They hang from the top, so the tall main banner reaches lower than the event banners.
+ */
+.bf-drop-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.5rem 2rem;
+}
+.bf-drop-row > .bf-drop:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - 1rem);
+}
+@media (min-width: 768px) {
+  .bf-drop-row {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    column-gap: 2.5rem;
+  }
+  .bf-drop-row > .bf-drop:last-child:nth-child(odd) {
+    grid-column: auto;
+    justify-self: stretch;
+    width: auto;
   }
 }
 .bf-drop-again {
@@ -550,8 +594,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bf-drop {
+  .bf-drops {
     --drop: 1 !important;
+  }
+  .bf-scene {
+    animation: none;
   }
   .bf-drop-roll,
   .bf-drop-curl,
