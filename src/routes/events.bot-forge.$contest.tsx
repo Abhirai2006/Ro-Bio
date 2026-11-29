@@ -98,7 +98,7 @@ function ContestPage() {
             {c.kits ? `${c.kits} kits, first come first served` : "Your PPT, on a pen drive"}
             <span className="mt-1 block text-sm font-normal text-muted-foreground">
               {c.kits
-                ? "Ask for one on the form. Everyone else brings their own parts."
+                ? "The inner working frame only. Ask for one on the form. Everyone else brings their own parts, and every team builds its own shell."
                 : "With a PDF copy in case."}
             </span>
           </Fact>
