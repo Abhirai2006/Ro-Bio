@@ -54,8 +54,13 @@ try {
     ...botForgeInfo.contests.map((c) => [
       `/events/bot-forge/${c.slug}`,
       `${c.title} (Bot Forge)`,
-      `${c.pitch} Teams of ${c.team[0]} to ${c.team[1]}. Prizes: ${rupees(c.prizes[0])} for first, ${rupees(c.prizes[1])} for second. Draft rules.`,
+      `${c.pitch} Teams of ${c.team[0]} to ${c.team[1]}. Prizes: ${rupees(c.prizes[0])} for first, ${rupees(c.prizes[1])} for second.${botForgeInfo.rulesDraft ? " Draft rules." : ""}`,
     ]),
+    [
+      "/events/bot-forge/results",
+      "Bot Forge results",
+      "First and second place in every Bot Forge event, with the winning teams and their members. It goes up after the prize distribution.",
+    ],
     [
       "/events/bot-forge/register",
       "Register for Bot Forge",
