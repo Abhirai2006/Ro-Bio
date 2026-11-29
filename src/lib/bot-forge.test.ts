@@ -98,6 +98,26 @@ describe("Bot Forge rules and payment", () => {
         .join(" "),
     ).toMatch(/5 minutes to pitch, then 2 minutes/);
   });
+  it("is final, with the kit, the shell, the weight limits and no size limit", () => {
+    expect(botForgeInfo.rulesDraft).toBe(false);
+    const text = (slug: "robo-sumo" | "robo-race") =>
+      contestRules(slug)
+        .flatMap((s) => s.points)
+        .join(" ");
+    expect(text("robo-sumo")).toContain("3 kg or less");
+    expect(text("robo-race")).toContain("1.5 kg or less");
+    for (const slug of ["robo-sumo", "robo-race"] as const) {
+      expect(text(slug)).toContain("There is no size limit");
+      expect(text(slug)).not.toMatch(/\d+ x \d+ x \d+ cm/);
+      expect(text(slug)).toContain("TB6612FNG");
+      expect(text(slug)).toContain("except metal");
+      expect(text(slug)).toContain("Give the kit back");
+      expect(text(slug)).toContain("Arduino IDE");
+    }
+    expect(text("robo-sumo")).toMatch(/byes go to the best build scores/);
+    expect(text("robo-race")).toContain("3, 2 and 1 seconds off");
+    expect(generalRules().join(" ")).not.toMatch(/may change these rules/);
+  });
   it("builds a UPI link with the fee and the team number in the note", () => {
     const link = upiLink("SUMO-07");
     expect(link.startsWith("upi://pay?")).toBe(true);
@@ -118,9 +138,11 @@ describe("Bot Forge rules and payment", () => {
       utr: "",
       pay: "unpaid",
       addedAt: 0,
+      spot: true,
     };
     const rows = teamsSheet([t]);
     expect(rows).toHaveLength(2);
     expect(rows[1]![4]).toBe("no USN yet");
+    expect(rows[1]![rows[0]!.indexOf("Entry")]).toBe("Spot entry");
   });
 });
