@@ -36,7 +36,10 @@ import { Route as VerifyNoRouteImport } from './routes/verify.$no'
 import { Route as EventsBotForgeIndexRouteImport } from './routes/events.bot-forge.index'
 import { Route as EventsBotForgeContestRouteImport } from './routes/events.bot-forge.$contest'
 import { Route as EventsBotForgeAdminRouteImport } from './routes/events.bot-forge.admin'
+import { Route as EventsBotForgeJudgeRouteImport } from './routes/events.bot-forge.judge'
+import { Route as EventsBotForgeRefereeRouteImport } from './routes/events.bot-forge.referee'
 import { Route as EventsBotForgeRegisterRouteImport } from './routes/events.bot-forge.register'
+import { Route as EventsBotForgeResultsRouteImport } from './routes/events.bot-forge.results'
 import { Route as EventsRoboSparkJudgeRouteImport } from './routes/events.robo-spark.judge'
 import { Route as EventsRoboSparkMissionsRouteImport } from './routes/events.robo-spark.missions'
 import { Route as EventsRoboSparkPresentRouteImport } from './routes/events.robo-spark.present'
@@ -176,9 +179,24 @@ const EventsBotForgeAdminRoute = EventsBotForgeAdminRouteImport.update({
   path: '/events/bot-forge/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsBotForgeJudgeRoute = EventsBotForgeJudgeRouteImport.update({
+  id: '/events/bot-forge/judge',
+  path: '/events/bot-forge/judge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsBotForgeRefereeRoute = EventsBotForgeRefereeRouteImport.update({
+  id: '/events/bot-forge/referee',
+  path: '/events/bot-forge/referee',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EventsBotForgeRegisterRoute = EventsBotForgeRegisterRouteImport.update({
   id: '/events/bot-forge/register',
   path: '/events/bot-forge/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsBotForgeResultsRoute = EventsBotForgeResultsRouteImport.update({
+  id: '/events/bot-forge/results',
+  path: '/events/bot-forge/results',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EventsRoboSparkJudgeRoute = EventsRoboSparkJudgeRouteImport.update({
@@ -224,7 +242,10 @@ export interface FileRoutesByFullPath {
   '/events/': typeof EventsIndexRoute
   '/events/bot-forge/$contest': typeof EventsBotForgeContestRoute
   '/events/bot-forge/admin': typeof EventsBotForgeAdminRoute
+  '/events/bot-forge/judge': typeof EventsBotForgeJudgeRoute
+  '/events/bot-forge/referee': typeof EventsBotForgeRefereeRoute
   '/events/bot-forge/register': typeof EventsBotForgeRegisterRoute
+  '/events/bot-forge/results': typeof EventsBotForgeResultsRoute
   '/events/robo-spark/judge': typeof EventsRoboSparkJudgeRoute
   '/events/robo-spark/missions': typeof EventsRoboSparkMissionsRoute
   '/events/robo-spark/present': typeof EventsRoboSparkPresentRoute
@@ -257,7 +278,10 @@ export interface FileRoutesByTo {
   '/events': typeof EventsIndexRoute
   '/events/bot-forge/$contest': typeof EventsBotForgeContestRoute
   '/events/bot-forge/admin': typeof EventsBotForgeAdminRoute
+  '/events/bot-forge/judge': typeof EventsBotForgeJudgeRoute
+  '/events/bot-forge/referee': typeof EventsBotForgeRefereeRoute
   '/events/bot-forge/register': typeof EventsBotForgeRegisterRoute
+  '/events/bot-forge/results': typeof EventsBotForgeResultsRoute
   '/events/robo-spark/judge': typeof EventsRoboSparkJudgeRoute
   '/events/robo-spark/missions': typeof EventsRoboSparkMissionsRoute
   '/events/robo-spark/present': typeof EventsRoboSparkPresentRoute
@@ -291,7 +315,10 @@ export interface FileRoutesById {
   '/events/': typeof EventsIndexRoute
   '/events/bot-forge/$contest': typeof EventsBotForgeContestRoute
   '/events/bot-forge/admin': typeof EventsBotForgeAdminRoute
+  '/events/bot-forge/judge': typeof EventsBotForgeJudgeRoute
+  '/events/bot-forge/referee': typeof EventsBotForgeRefereeRoute
   '/events/bot-forge/register': typeof EventsBotForgeRegisterRoute
+  '/events/bot-forge/results': typeof EventsBotForgeResultsRoute
   '/events/robo-spark/judge': typeof EventsRoboSparkJudgeRoute
   '/events/robo-spark/missions': typeof EventsRoboSparkMissionsRoute
   '/events/robo-spark/present': typeof EventsRoboSparkPresentRoute
@@ -326,7 +353,10 @@ export interface FileRouteTypes {
     | '/events/'
     | '/events/bot-forge/$contest'
     | '/events/bot-forge/admin'
+    | '/events/bot-forge/judge'
+    | '/events/bot-forge/referee'
     | '/events/bot-forge/register'
+    | '/events/bot-forge/results'
     | '/events/robo-spark/judge'
     | '/events/robo-spark/missions'
     | '/events/robo-spark/present'
@@ -359,7 +389,10 @@ export interface FileRouteTypes {
     | '/events'
     | '/events/bot-forge/$contest'
     | '/events/bot-forge/admin'
+    | '/events/bot-forge/judge'
+    | '/events/bot-forge/referee'
     | '/events/bot-forge/register'
+    | '/events/bot-forge/results'
     | '/events/robo-spark/judge'
     | '/events/robo-spark/missions'
     | '/events/robo-spark/present'
@@ -392,7 +425,10 @@ export interface FileRouteTypes {
     | '/events/'
     | '/events/bot-forge/$contest'
     | '/events/bot-forge/admin'
+    | '/events/bot-forge/judge'
+    | '/events/bot-forge/referee'
     | '/events/bot-forge/register'
+    | '/events/bot-forge/results'
     | '/events/robo-spark/judge'
     | '/events/robo-spark/missions'
     | '/events/robo-spark/present'
@@ -426,7 +462,10 @@ export interface RootRouteChildren {
   EventsIndexRoute: typeof EventsIndexRoute
   EventsBotForgeContestRoute: typeof EventsBotForgeContestRoute
   EventsBotForgeAdminRoute: typeof EventsBotForgeAdminRoute
+  EventsBotForgeJudgeRoute: typeof EventsBotForgeJudgeRoute
+  EventsBotForgeRefereeRoute: typeof EventsBotForgeRefereeRoute
   EventsBotForgeRegisterRoute: typeof EventsBotForgeRegisterRoute
+  EventsBotForgeResultsRoute: typeof EventsBotForgeResultsRoute
   EventsRoboSparkJudgeRoute: typeof EventsRoboSparkJudgeRoute
   EventsRoboSparkMissionsRoute: typeof EventsRoboSparkMissionsRoute
   EventsRoboSparkPresentRoute: typeof EventsRoboSparkPresentRoute
@@ -624,11 +663,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsBotForgeAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/bot-forge/judge': {
+      id: '/events/bot-forge/judge'
+      path: '/events/bot-forge/judge'
+      fullPath: '/events/bot-forge/judge'
+      preLoaderRoute: typeof EventsBotForgeJudgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/bot-forge/referee': {
+      id: '/events/bot-forge/referee'
+      path: '/events/bot-forge/referee'
+      fullPath: '/events/bot-forge/referee'
+      preLoaderRoute: typeof EventsBotForgeRefereeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/events/bot-forge/register': {
       id: '/events/bot-forge/register'
       path: '/events/bot-forge/register'
       fullPath: '/events/bot-forge/register'
       preLoaderRoute: typeof EventsBotForgeRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/bot-forge/results': {
+      id: '/events/bot-forge/results'
+      path: '/events/bot-forge/results'
+      fullPath: '/events/bot-forge/results'
+      preLoaderRoute: typeof EventsBotForgeResultsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/events/robo-spark/judge': {
@@ -682,7 +742,10 @@ const rootRouteChildren: RootRouteChildren = {
   EventsIndexRoute: EventsIndexRoute,
   EventsBotForgeContestRoute: EventsBotForgeContestRoute,
   EventsBotForgeAdminRoute: EventsBotForgeAdminRoute,
+  EventsBotForgeJudgeRoute: EventsBotForgeJudgeRoute,
+  EventsBotForgeRefereeRoute: EventsBotForgeRefereeRoute,
   EventsBotForgeRegisterRoute: EventsBotForgeRegisterRoute,
+  EventsBotForgeResultsRoute: EventsBotForgeResultsRoute,
   EventsRoboSparkJudgeRoute: EventsRoboSparkJudgeRoute,
   EventsRoboSparkMissionsRoute: EventsRoboSparkMissionsRoute,
   EventsRoboSparkPresentRoute: EventsRoboSparkPresentRoute,
