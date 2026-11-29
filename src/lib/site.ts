@@ -146,8 +146,36 @@ export const botForgeInfo = {
     wordmark: { src: "/events/bot-forge/wordmark.webp", w: 1000, h: 282 },
     /** The thin blue frame with corner marks, used as the border of the winner cards. */
     frame: "/events/bot-forge/frame.webp",
-    /** The tall Bot Forge banner that drops down beside the day's schedule. */
-    banner: { src: "/events/bot-forge/banner.webp", w: 700, h: 2100 },
+    /** The tall Bot Forge banner, the first in the row of banners that drop at the top of the Bot Forge page. */
+    banner: {
+      src: "/events/bot-forge/banner.webp",
+      w: 700,
+      h: 2100,
+      alt: "The Bot Forge banner: the RO-BIO name, the Bot Forge title, the crest with the poster's robots, and the Shark Tank, Robo Sumo and Robo Race titles.",
+    },
+    /**
+     * Each event's own banner. They hang beside the main one and drop with it, and each also drops on its own
+     * event's page. Shark Tank's is coming: add it here when the Design squad sends it.
+     */
+    eventBanners: {
+      "robo-sumo": {
+        src: "/events/bot-forge/sumo-banner.webp",
+        w: 700,
+        h: 1400,
+        alt: "The Robo Sumo banner: the Sumo Robo title with cherry blossoms, two sumo robots pushing at the edge of the ring, the Bot Forge title and the club mascot.",
+      },
+      "robo-race": {
+        src: "/events/bot-forge/race-banner.webp",
+        w: 700,
+        h: 1400,
+        alt: "The Robo Race banner: the Robo Race title, two robot karts racing on a track with a ramp, a loop, a tunnel, cones and a finish line, the Bot Forge title and the club mascot.",
+      },
+    } as Partial<Record<ContestSlug, { src: string; w: number; h: number; alt: string }>>,
+    /** The scene from each event's banner, used as that event's picture on the cards and its page. */
+    scenes: {
+      "robo-sumo": { src: "/events/bot-forge/sumo-scene.webp", w: 900, h: 632 },
+      "robo-race": { src: "/events/bot-forge/race-scene.webp", w: 900, h: 645 },
+    } as Partial<Record<ContestSlug, { src: string; w: number; h: number }>>,
     /** The club mascot sticker (not the logo: that stays src/assets/robio-logo.jpg). */
     mascot: { src: "/events/bot-forge/mascot.webp", w: 600, h: 584 },
   },
