@@ -15,7 +15,7 @@ RO-BIO is also written Ro-Bio Hub. BMRE is the short name for Biomedical and Rob
 - Website: https://ro-bio.hub-muse.workers.dev
 - Instagram: https://www.instagram.com/ro_bio_hub/
 - LinkedIn: https://www.linkedin.com/in/ro-bio-hub-606b5840b/
-- Bot Forge: Tue, 8 Dec 2026, 11 am to 5:30 pm. Events: Robo Sumo, Robo Race, Shark Tank. Cash prizes: ₹15,000 in all. Registration: on this website, Mon 30 Nov, 10 am to Sun 6 Dec, 11:59 pm, ₹99 per team. Open to MUSE students of every branch and every semester.
+- Bot Forge: Tue, 8 Dec 2026, 11 am to 5:30 pm. Events: Robo Sumo, Robo Race, Shark Tank. Cash prizes: ₹15,000 in all. Registration: on this website, Mon 30 Nov, 10 am to Mon 7 Dec, 11:59 pm, ₹99 per team. Open to MUSE students of every branch and every semester.
 - Robo Spark: Tue, 3 Nov 2026, 11:45 am to 1:00 pm, Prof. K.S. Rangappa Auditorium, School of Planning and Architecture, University of Mysore. For first year students of MUSE.
 
 ## Bot Forge
@@ -46,7 +46,10 @@ Bot Forge is RO-BIO's first robotics competition, at Mysore University School of
 Bot Forge is on Tue, 8 Dec 2026, 11 am to 5:30 pm, at Mysore University School of Engineering. The inauguration is at 11 am and the events start at 2 pm.
 
 ### How do I register for Bot Forge?
-Register your team on the Bot Forge page of this website, from Mon 30 Nov, 10 am to Sun 6 Dec, 11:59 pm. It is open to MUSE students of every branch and every semester. Teams of 3 to 5 for Robo Sumo, 3 to 5 for Robo Race and 3 to 4 for Shark Tank, and each student in one team only. The entry fee is ₹99 per team, paid by UPI, and it is not refundable.
+Register your team on the Bot Forge page of this website, from Mon 30 Nov, 10 am to Mon 7 Dec, 11:59 pm. It is open to MUSE students of every branch and every semester. Teams of 3 to 5 for Robo Sumo, 3 to 5 for Robo Race and 3 to 4 for Shark Tank, and each student in one team only. The entry fee is ₹99 per team, paid by UPI, and it is not refundable.
+
+### What is in the Bot Forge club kit?
+Robo Sumo and Robo Race teams can ask for a club kit on the form, first come first served. It is the inner working frame only: 1 4WD chassis with 4 DC motors, 1 TB6612FNG dual channel motor driver, 1 ESP32-WROOM-32 DevKit, 2 18650 Li-ion batteries, 1 holder for two 18650 batteries, 2 sets of jumper wires (one male to male, one female to female) and 1 buck converter with a digital voltage display. Every team builds its own shell from sunboard, cardboard, foam sheet or any other material except metal, and gives the kit back after the event.
 
 ### How can I contact RO-BIO?
 The quickest way is a message on Instagram @ro_bio_hub. The Contact page lists the Bot Forge coordinators and the college address.
@@ -66,10 +69,11 @@ Only if you register a team for Bot Forge, or signed up for core recruitment. Th
 - [Events](https://ro-bio.hub-muse.workers.dev/events): Events run by RO-BIO.
 - [Bot Forge](https://ro-bio.hub-muse.workers.dev/events/bot-forge): Bot Forge, Tue, 8 Dec 2026, 11 am to 5:30 pm: Robo Sumo, Robo Race, Shark Tank. ₹15,000 in cash prizes.
 - [Robo Spark](https://ro-bio.hub-muse.workers.dev/events/robo-spark): Robo Spark, Tue, 3 Nov 2026, 11:45 am to 1:00 pm: Icebreaker, Group discussion on a robotics problem, Teams present on the podium.
-- [Robo Sumo (Bot Forge)](https://ro-bio.hub-muse.workers.dev/events/bot-forge/robo-sumo): Build a robot at the venue and push the other robot out of the ring. Teams of 3 to 5. Prizes: ₹3,000 for first, ₹2,000 for second. Draft rules.
-- [Robo Race (Bot Forge)](https://ro-bio.hub-muse.workers.dev/events/bot-forge/robo-race): Build a remote controlled robot and race it round an obstacle track against the clock. Teams of 3 to 5. Prizes: ₹3,000 for first, ₹2,000 for second. Draft rules.
-- [Shark Tank (Bot Forge)](https://ro-bio.hub-muse.workers.dev/events/bot-forge/shark-tank): Pick any problem, pitch your solution with a PPT, and face the judge's questions. Teams of 3 to 4. Prizes: ₹3,000 for first, ₹2,000 for second. Draft rules.
-- [Register for Bot Forge](https://ro-bio.hub-muse.workers.dev/events/bot-forge/register): The team form: ₹99 per team by UPI, open Mon 30 Nov, 10 am to Sun 6 Dec, 11:59 pm.
+- [Robo Sumo (Bot Forge)](https://ro-bio.hub-muse.workers.dev/events/bot-forge/robo-sumo): Build a robot at the venue and push the other robot out of the ring. Teams of 3 to 5. Prizes: ₹3,000 for first, ₹2,000 for second.
+- [Robo Race (Bot Forge)](https://ro-bio.hub-muse.workers.dev/events/bot-forge/robo-race): Build a remote controlled robot and race it round an obstacle track against the clock. Teams of 3 to 5. Prizes: ₹3,000 for first, ₹2,000 for second.
+- [Shark Tank (Bot Forge)](https://ro-bio.hub-muse.workers.dev/events/bot-forge/shark-tank): Pick any problem, pitch your solution with a PPT, and face the judge's questions. Teams of 3 to 4. Prizes: ₹3,000 for first, ₹2,000 for second.
+- [Bot Forge results](https://ro-bio.hub-muse.workers.dev/events/bot-forge/results): First and second place in every Bot Forge event, with the winning teams and their members. It goes up after the prize distribution.
+- [Register for Bot Forge](https://ro-bio.hub-muse.workers.dev/events/bot-forge/register): The team form: ₹99 per team by UPI, open Mon 30 Nov, 10 am to Mon 7 Dec, 11:59 pm.
 - [Team](https://ro-bio.hub-muse.workers.dev/team): The 32 students on the core team.
 - [Projects squad](https://ro-bio.hub-muse.workers.dev/team/projects): Turns ideas into working robots, from the first sketch on the whiteboard to a tested prototype.
 - [Events squad](https://ro-bio.hub-muse.workers.dev/team/events): Plans and runs RO-BIO's events: the layout, the schedule, the crew and the volunteers.
