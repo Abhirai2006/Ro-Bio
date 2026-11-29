@@ -1,4 +1,4 @@
-// The party at the Bot Forge banner drop: two poppers by the ends of the rod blast confetti, and flower
+// The party at the Bot Forge banner drop: two poppers by the ends of the rods blast confetti, and flower
 // petals (marigold, rose and jasmine, as at an inauguration) rain down over the banner. One canvas laid over
 // the page for a few seconds, then removed. No dependencies. Particles live in page coordinates, so they stay
 // in place if the visitor scrolls while they fall.
@@ -25,7 +25,7 @@ const PETALS = ["#ff9f1c", "#ffb703", "#ffbf00", "#ff4d6d", "#ff8fab", "#fff5e6"
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]!;
 const range = (a: number, b: number) => a + Math.random() * (b - a);
 
-/** Starts the party at the banner `el` (the element with the rod). Returns a function that stops it early. */
+/** Starts the party at `el`, the banner or the row of banners. Returns a function that stops it early. */
 export function celebrate(el: HTMLElement): () => void {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
@@ -57,13 +57,16 @@ export function celebrate(el: HTMLElement): () => void {
   const sy = window.scrollY;
   const rodY = r.top + sy + 24;
   const small = window.innerWidth < 640;
+  // A wide row of banners gets a bigger party than one banner.
+  const more = Math.min(2, Math.max(1, r.width / 320));
   const bits: Bit[] = [];
 
-  // Two poppers, one at each end of the rod, aimed up and in towards the banner.
+  // Two poppers, one at each end of the rods, aimed up and in towards the banners. Kept on screen.
   for (const side of [-1, 1]) {
-    const ox = r.left + sx + (side < 0 ? -0.12 : 1.12) * r.width;
+    const edge = side < 0 ? r.left - 18 : r.right + 18;
+    const ox = sx + Math.min(window.innerWidth - 8, Math.max(8, edge));
     const oy = rodY + 30;
-    const n = small ? 70 : 110;
+    const n = Math.round((small ? 70 : 110) * more);
     for (let i = 0; i < n; i++) {
       const angle = (-90 + side * -range(12, 48)) * (Math.PI / 180);
       const speed = range(420, small ? 780 : 980);
@@ -85,7 +88,7 @@ export function celebrate(el: HTMLElement): () => void {
     }
   }
   // Flower petals, falling from above the rod across a little more than the banner's width.
-  const petals = small ? 45 : 80;
+  const petals = Math.round((small ? 45 : 80) * more);
   for (let i = 0; i < petals; i++) {
     bits.push({
       x: r.left + sx + range(-0.4, 1.4) * r.width,
