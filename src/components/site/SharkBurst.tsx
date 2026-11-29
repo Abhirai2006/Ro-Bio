@@ -4,6 +4,7 @@
 // where 3D does not work, the banner shows a still picture instead (botForgeInfo.shark.still in src/lib/site.ts).
 import { useEffect, useRef, useState } from "react";
 import { botForgeInfo, contestBySlug, rupees } from "@/lib/site";
+import { ContestTitle } from "./BotForge";
 import type { SharkWorld } from "./shark-scene";
 import "./bot-forge.css";
 
@@ -181,11 +182,8 @@ export function SharkBurst() {
               <div className="bf-banner-face blueprint grid items-stretch md:grid-cols-[1.1fr_1fr]">
                 <div className="relative z-10 p-6 md:p-10">
                   <p className="font-pixel text-[11px] text-lens">BOT FORGE</p>
-                  <h1
-                    id="shark-title"
-                    className="mt-3 font-display text-5xl font-black leading-none md:text-7xl"
-                  >
-                    {c.title}
+                  <h1 id="shark-title" className="mt-4">
+                    <ContestTitle slug={c.slug} className="h-32 sm:h-40 md:h-48" />
                   </h1>
                   <p className="mt-4 max-w-md text-lg opacity-90">{c.pitch}</p>
                   <div className="mt-6 flex flex-wrap gap-2">
