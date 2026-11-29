@@ -1,8 +1,26 @@
 // Bot Forge registration: teams, their members and payments, in one SQLite database inside a Cloudflare
 // Durable Object. Cloudflare creates it on the first deploy from the "migrations" entry in wrangler.jsonc.
 // Students' details live only here, never in the repo. The admin page can delete all of it after the event.
+// On the day it also keeps the build checks, the Robo Sumo bracket, the Robo Race runs and the Shark Tank
+// marks, against team ids only, and whether the results page is published.
 import { DurableObject } from "cloudflare:workers";
 import { teamCode, teamNameKey, type NewTeam, type PayStatus, type Team } from "@/lib/bot-forge";
+import {
+  buildScores,
+  drawSumo,
+  podiums,
+  sumoStarted,
+  sumoWinnerProblem,
+  type BuildRow,
+  type DayData,
+  type Penalties,
+  type RunNo,
+  type RunRow,
+  type SharkMarks,
+  type SharkRow,
+  type SumoState,
+  type TeamLite,
+} from "@/lib/bot-forge-results";
 import { botForgeInfo, contestBySlug, type ContestSlug } from "@/lib/site";
 
 type TeamRow = {
@@ -18,6 +36,7 @@ type TeamRow = {
   utr: string | null;
   pay: string;
   added_at: number;
+  spot: number;
 };
 
 const FAIL_WINDOW = 10 * 60000;
@@ -39,7 +58,16 @@ const toTeam = (r: TeamRow): Team => ({
   utr: r.utr ?? "",
   pay: r.pay as PayStatus,
   addedAt: r.added_at,
+  spot: r.spot === 1,
 });
+
+/** The results page: first and second place in each contest, with the members' names only. */
+export type PublicPodium = {
+  contest: ContestSlug;
+  places: { place: number; name: string; members: string[] }[];
+  /** A tie for a prize that the referees or the judge have not settled yet. */
+  unsettled: boolean;
+};
 
 export type Registered =
   | { team: Team; kitGone: boolean }
@@ -64,6 +92,26 @@ export class BotForgeStore extends DurableObject {
       sql.exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
       sql.exec("CREATE TABLE IF NOT EXISTS failures (ip TEXT NOT NULL, at INTEGER NOT NULL)");
       sql.exec("CREATE TABLE IF NOT EXISTS signups (who TEXT NOT NULL, at INTEGER NOT NULL)");
+      // Added for spot entries on the day. Teams saved before have 0. Read from the table's own definition,
+      // as in recruit-store.ts, which works the same here and in tests.
+      const teamsDef =
+        sql
+          .exec<{
+            sql: string;
+          }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'teams'")
+          .toArray()[0]?.sql ?? "";
+      if (!/\bspot\b/.test(teamsDef))
+        sql.exec("ALTER TABLE teams ADD COLUMN spot INTEGER NOT NULL DEFAULT 0");
+      // The day: build checks, Robo Race runs and Shark Tank marks, one row per team (and run).
+      sql.exec(
+        "CREATE TABLE IF NOT EXISTS builds (team_id INTEGER PRIMARY KEY, done_at INTEGER, look INTEGER)",
+      );
+      sql.exec(
+        "CREATE TABLE IF NOT EXISTS runs (team_id INTEGER NOT NULL, run INTEGER NOT NULL, ms INTEGER, pen TEXT NOT NULL, PRIMARY KEY (team_id, run))",
+      );
+      sql.exec(
+        "CREATE TABLE IF NOT EXISTS shark (team_id INTEGER PRIMARY KEY, marks TEXT NOT NULL, at INTEGER NOT NULL)",
+      );
     });
   }
 
@@ -104,7 +152,7 @@ export class BotForgeStore extends DurableObject {
    * left; `kitGone` says it asked but the kits had run out. Refused when a USN is already in a team or the
    * team name is taken.
    */
-  register(t: NewTeam): Registered {
+  register(t: NewTeam, spot = false): Registered {
     const sql = this.ctx.storage.sql;
     const { n } = sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM teams").one();
     if (n >= TEAM_CAP) return { full: true };
@@ -125,7 +173,7 @@ export class BotForgeStore extends DurableObject {
       .one();
     const code = teamCode(c, next);
     sql.exec(
-      "INSERT INTO teams (contest, num, code, name, name_key, members, phone, email, kit, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO teams (contest, num, code, name, name_key, members, phone, email, kit, pay, spot, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       c.slug,
       next,
       code,
@@ -135,6 +183,9 @@ export class BotForgeStore extends DurableObject {
       t.phone,
       t.email,
       kit ? 1 : 0,
+      // A spot entry pays at the desk, so the admin adds it already paid.
+      spot ? "paid" : "unpaid",
+      spot ? 1 : 0,
       Date.now(),
     );
     const team = this.row("code", code)!;
@@ -177,13 +228,205 @@ export class BotForgeStore extends DurableObject {
     if (!this.row("id", id)) return false;
     sql.exec("DELETE FROM students WHERE team_id = ?", id);
     sql.exec("DELETE FROM teams WHERE id = ?", id);
+    for (const table of ["builds", "runs", "shark"])
+      sql.exec(`DELETE FROM ${table} WHERE team_id = ?`, id);
     return true;
   }
 
   wipe(): void {
     const sql = this.ctx.storage.sql;
-    sql.exec("DELETE FROM students");
-    sql.exec("DELETE FROM teams");
+    for (const table of ["students", "teams", "builds", "runs", "shark"])
+      sql.exec(`DELETE FROM ${table}`);
+    sql.exec("DELETE FROM settings WHERE key IN ('sumo', 'shark_ties', 'published')");
+  }
+
+  // ---- the day ---------------------------------------------------------------------------------
+
+  private setting<T>(key: string, fallback: T): T {
+    const v = this.ctx.storage.sql
+      .exec<{ value: string }>("SELECT value FROM settings WHERE key = ?", key)
+      .toArray()[0]?.value;
+    return v === undefined ? fallback : (JSON.parse(v) as T);
+  }
+
+  private save(key: string, value: unknown): void {
+    this.ctx.storage.sql.exec(
+      "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      key,
+      JSON.stringify(value),
+    );
+  }
+
+  /** Paid teams, with their number and name only: the teams that take part on the day. */
+  private paidTeams(): TeamLite[] {
+    return this.ctx.storage.sql
+      .exec<Pick<TeamRow, "id" | "code" | "name" | "contest">>(
+        "SELECT id, code, name, contest FROM teams WHERE pay = 'paid' ORDER BY contest, num",
+      )
+      .toArray()
+      .map((r) => ({ id: r.id, code: r.code, name: r.name, contest: r.contest as ContestSlug }));
+  }
+
+  /** Everything the referees and the judge have saved, for the paid teams. */
+  day(): DayData {
+    const sql = this.ctx.storage.sql;
+    return {
+      teams: this.paidTeams(),
+      builds: sql
+        .exec<{
+          team_id: number;
+          done_at: number | null;
+          look: number | null;
+        }>("SELECT * FROM builds")
+        .toArray()
+        .map((r) => ({ team: r.team_id, doneAt: r.done_at, look: r.look })),
+      sumo: this.sumo(),
+      runs: sql
+        .exec<{ team_id: number; run: number; ms: number | null; pen: string }>(
+          "SELECT * FROM runs",
+        )
+        .toArray()
+        .map((r) => ({
+          team: r.team_id,
+          run: r.run as RunNo,
+          ms: r.ms,
+          pen: JSON.parse(r.pen) as Penalties,
+        })),
+      shark: sql
+        .exec<{ team_id: number; marks: string }>("SELECT team_id, marks FROM shark")
+        .toArray()
+        .map((r) => ({ team: r.team_id, marks: JSON.parse(r.marks) as SharkMarks })),
+      sharkTieOrder: this.setting<number[]>("shark_ties", []),
+    };
+  }
+
+  private sumo(): SumoState {
+    return this.setting<SumoState>("sumo", { draw: null, winners: {} });
+  }
+
+  /** A paid team of one of these contests, or null. */
+  private dayTeam(id: number, contests: ContestSlug[]): TeamLite | null {
+    return this.paidTeams().find((t) => t.id === id && contests.includes(t.contest)) ?? null;
+  }
+
+  /** Marks a Robo Sumo or Robo Race team done building (or not), and sets its look marks. */
+  setBuild(id: number, change: { done?: boolean; look?: number | null }): BuildRow | null {
+    if (!this.dayTeam(id, ["robo-sumo", "robo-race"])) return null;
+    const sql = this.ctx.storage.sql;
+    const old = sql
+      .exec<{
+        done_at: number | null;
+        look: number | null;
+      }>("SELECT done_at, look FROM builds WHERE team_id = ?", id)
+      .toArray()[0];
+    const doneAt =
+      change.done === undefined
+        ? (old?.done_at ?? null)
+        : change.done
+          ? (old?.done_at ?? Date.now())
+          : null;
+    const look = change.look === undefined ? (old?.look ?? null) : change.look;
+    sql.exec(
+      "INSERT INTO builds (team_id, done_at, look) VALUES (?, ?, ?) ON CONFLICT (team_id) DO UPDATE SET done_at = excluded.done_at, look = excluded.look",
+      id,
+      doneAt,
+      look,
+    );
+    return { team: id, doneAt, look };
+  }
+
+  /** Draws the Robo Sumo bracket from the paid teams. Drawing again is refused once a match has a result. */
+  draw(again: boolean): SumoState | { error: string } {
+    const now = this.sumo();
+    if (now.draw && !again) return { error: "The bracket is already drawn." };
+    if (sumoStarted(now))
+      return { error: "Matches are already played. Clear every result first to draw again." };
+    const d = this.day();
+    const ids = d.teams.filter((t) => t.contest === "robo-sumo").map((t) => t.id);
+    if (ids.length < 2) return { error: "The bracket needs at least 2 paid Robo Sumo teams." };
+    const scores = buildScores(ids, d.builds);
+    const state: SumoState = {
+      draw: drawSumo(ids.map((id) => ({ id, ...scores.get(id)! }))),
+      winners: {},
+    };
+    this.save("sumo", state);
+    return state;
+  }
+
+  /** Records a match's winner, or clears it with null. */
+  setWinner(key: string, winner: number | null): SumoState | { error: string } {
+    const state = this.sumo();
+    if (!state.draw) return { error: "Draw the bracket first." };
+    const problem = sumoWinnerProblem(state, key, winner);
+    if (problem) return { error: problem };
+    const winners = { ...state.winners };
+    if (winner === null) delete winners[key];
+    else winners[key] = winner;
+    const next = { ...state, winners };
+    this.save("sumo", next);
+    return next;
+  }
+
+  /** Saves one Robo Race run: its clock time (null when the robot did not finish) and its penalties. */
+  setRun(id: number, run: RunNo, ms: number | null, pen: Penalties): RunRow | null {
+    if (!this.dayTeam(id, ["robo-race"])) return null;
+    this.ctx.storage.sql.exec(
+      "INSERT INTO runs (team_id, run, ms, pen) VALUES (?, ?, ?, ?) ON CONFLICT (team_id, run) DO UPDATE SET ms = excluded.ms, pen = excluded.pen",
+      id,
+      run,
+      ms,
+      JSON.stringify(pen),
+    );
+    return { team: id, run, ms, pen };
+  }
+
+  clearRun(id: number, run: RunNo): void {
+    this.ctx.storage.sql.exec("DELETE FROM runs WHERE team_id = ? AND run = ?", id, run);
+  }
+
+  /** Saves the judge's Shark Tank marks for one team. */
+  setShark(id: number, marks: SharkMarks): SharkRow | null {
+    if (!this.dayTeam(id, ["shark-tank"])) return null;
+    this.ctx.storage.sql.exec(
+      "INSERT INTO shark (team_id, marks, at) VALUES (?, ?, ?) ON CONFLICT (team_id) DO UPDATE SET marks = excluded.marks, at = excluded.at",
+      id,
+      JSON.stringify(marks),
+      Date.now(),
+    );
+    return { team: id, marks };
+  }
+
+  clearShark(id: number): void {
+    this.ctx.storage.sql.exec("DELETE FROM shark WHERE team_id = ?", id);
+  }
+
+  /** The judge settles a tie: these teams, best first. Their old places in the order are replaced. */
+  setSharkTie(order: number[]): number[] {
+    const next = this.setting<number[]>("shark_ties", []).filter((id) => !order.includes(id));
+    next.push(...order);
+    this.save("shark_ties", next);
+    return next;
+  }
+
+  isPublished(): boolean {
+    return this.setting<boolean>("published", false);
+  }
+
+  setPublished(on: boolean): void {
+    this.save("published", on);
+  }
+
+  /** First and second place in every contest, with the team names and the members' names only. */
+  podiums(): PublicPodium[] {
+    const byId = new Map(this.list().map((t) => [t.id, t]));
+    return podiums(this.day()).map((p) => ({
+      contest: p.contest,
+      unsettled: p.unsettled,
+      places: p.places.flatMap((id, i) => {
+        const t = byId.get(id);
+        return t ? [{ place: i + 1, name: t.name, members: t.members.map((m) => m.name) }] : [];
+      }),
+    }));
   }
 
   /** True when the admin has paused registration. */
