@@ -316,3 +316,118 @@
     animation: none !important;
   }
 }
+
+/*
+ * The tall Bot Forge banner, hung from a rod like a real banner drop. As the page scrolls to it, the cloth
+ * unrolls down from the rod (--drop goes from 0 to 1, set by BannerDrop), then swings gently and settles.
+ * The rod and its two hanging loops are plain shapes; the banner itself is the Design squad's art, untouched.
+ */
+.bf-drop {
+  --drop: 0;
+  position: relative;
+  padding-top: 26px;
+}
+.bf-drop-rod {
+  position: absolute;
+  z-index: 2;
+  top: 18px;
+  left: -6%;
+  right: -6%;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(#5b5966, #1b1a22 55%, #000);
+  box-shadow: 0 3px 6px rgb(0 0 0 / 0.35);
+}
+/* the two loops it hangs from */
+.bf-drop-rod::before,
+.bf-drop-rod::after {
+  content: "";
+  position: absolute;
+  bottom: 9px;
+  width: 14px;
+  height: 18px;
+  border: 3px solid #1b1a22;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+}
+.bf-drop-rod::before {
+  left: 9%;
+}
+.bf-drop-rod::after {
+  right: 9%;
+}
+.bf-drop-cloth {
+  position: relative;
+  transform-origin: 50% 0;
+  clip-path: inset(0 0 calc((1 - var(--drop)) * 100%) 0);
+  filter: drop-shadow(6px 8px 0 rgb(108 76 240 / 0.45));
+}
+.bf-drop-cloth img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* In dark mode the rod and its loops are a lighter metal, so they still show against the navy page. */
+.dark .bf-drop-rod {
+  background: linear-gradient(#c9c6d8, #77748a 55%, #45435a);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.6);
+}
+.dark .bf-drop-rod::before,
+.dark .bf-drop-rod::after {
+  border-color: #c9c6d8;
+}
+/* the rolled-up part, riding down the bottom edge while it unrolls */
+.bf-drop-roll {
+  position: absolute;
+  z-index: 1;
+  left: -1%;
+  right: -1%;
+  top: calc(26px + (100% - 26px) * var(--drop) - 7px);
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(#fff, #d9d7e4 60%, #a9a6bb);
+  box-shadow: 0 3px 5px rgb(0 0 0 / 0.3);
+  transition: opacity 0.3s;
+}
+.bf-drop[data-dropped="1"] .bf-drop-roll {
+  opacity: 0;
+}
+.bf-drop[data-dropped="1"] .bf-drop-cloth {
+  animation: bf-sway 2.4s ease-out 1;
+}
+@keyframes bf-sway {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(1.6deg);
+  }
+  45% {
+    transform: rotate(-1.1deg);
+  }
+  70% {
+    transform: rotate(0.5deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+/* The winner cards on the results page wear the Design squad's frame, corners kept as drawn. */
+.bf-framed {
+  border: 22px solid transparent;
+  border-image: url("/events/bot-forge/frame.webp") 40 / 22px stretch;
+  background-clip: padding-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf-drop {
+    --drop: 1 !important;
+  }
+  .bf-drop-roll {
+    display: none;
+  }
+  .bf-drop-cloth {
+    animation: none !important;
+  }
+}
