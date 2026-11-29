@@ -22,6 +22,8 @@ type BotForgeFacts = {
   fee: number;
   opensLabel: string;
   closesLabel: string;
+  kit: { n: number; what: string }[];
+  shellFrom: string;
   contests: { title: string; team: [number, number]; prizes: [number, number] }[];
 };
 
@@ -69,6 +71,10 @@ export function buildFaqs(
     {
       q: "How do I register for Bot Forge?",
       a: `Register your team on the Bot Forge page of this website, from ${info.opensLabel} to ${info.closesLabel}. It is open to ${info.openTo}. Teams of ${sizes}, and each student in one team only. The entry fee is ${rs(info.fee)} per team, paid by UPI, and it is not refundable.`,
+    },
+    {
+      q: "What is in the Bot Forge club kit?",
+      a: `Robo Sumo and Robo Race teams can ask for a club kit on the form, first come first served. It is the inner working frame only: ${and(info.kit.map((k) => `${k.n} ${k.what}`))}. Every team builds its own shell from ${info.shellFrom}, and gives the kit back after the event.`,
     },
     {
       q: "How can I contact RO-BIO?",
