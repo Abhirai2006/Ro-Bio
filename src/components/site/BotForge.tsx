@@ -3,7 +3,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { Window } from "@/components/site/parts";
-import { registrationState, type RuleSection } from "@/lib/bot-forge";
+import { botForgeApi, registrationState, type RuleSection } from "@/lib/bot-forge";
 import {
   botForgeInfo,
   botForgePrizeTotal,
@@ -24,6 +24,50 @@ export function useRegState() {
     return () => window.clearInterval(id);
   }, []);
   return state;
+}
+
+/** A place on the results page: the team name and its members' names, nothing else. */
+export type ResultPlace = { place: number; name: string; members: string[] };
+export type Results =
+  | { published: false }
+  | {
+      published: true;
+      podiums: { contest: ContestSlug; places: ResultPlace[]; unsettled: boolean }[];
+    };
+
+/**
+ * The public results, read again every 30 seconds so the page changes the moment the admin publishes. Null
+ * while loading or when the server cannot be reached.
+ */
+export function useResults() {
+  const [results, setResults] = useState<Results | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      botForgeApi<Results>("results")
+        .then((r) => live && setResults(r))
+        .catch(() => undefined);
+    void load();
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 30000);
+    return () => {
+      live = false;
+      window.clearInterval(id);
+    };
+  }, []);
+  return results;
+}
+
+/** A button to the results page, shown only once the admin publishes them. */
+export function ResultsButton() {
+  const results = useResults();
+  if (!results?.published) return null;
+  return (
+    <Link to="/events/bot-forge/results" className={bigBtn}>
+      See the results
+    </Link>
+  );
 }
 
 export const bigBtn =
@@ -227,7 +271,8 @@ export function ContestCards() {
               </div>
               {c.kits > 0 && (
                 <p className="mt-3 text-sm">
-                  {c.kits} club kits for the first {c.kits} teams that ask.
+                  {c.kits} club kits (the inner working frame) for the first {c.kits} teams that
+                  ask. Every team builds its own shell.
                 </p>
               )}
               <Link
