@@ -1,8 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { TeamForm, type Saved } from "@/components/site/BotForgeTeamForm";
+import type { ResultPlace } from "@/components/site/BotForge";
 import { botForgeApi, PAY_LABEL, teamsSheet, type PayStatus, type Team } from "@/lib/bot-forge";
 import { xlsxFile } from "@/lib/xlsx";
-import { botForgeInfo, contestBySlug, type ContestSlug } from "@/lib/site";
+import { botForge, botForgeInfo, contestBySlug, eventDate, type ContestSlug } from "@/lib/site";
 
 export const Route = createFileRoute("/events/bot-forge/admin")({
   head: () => ({
@@ -37,7 +40,15 @@ const th =
 const td = "border-b border-input px-2 py-1.5 align-top";
 
 type Note = { kind: "ok" | "err"; text: string } | null;
-type List = { teams: Team[]; kits: Record<string, number>; paused: boolean; reason: string };
+type List = {
+  teams: Team[];
+  kits: Record<string, number>;
+  paused: boolean;
+  reason: string;
+  spotOpen: boolean;
+  published: boolean;
+  podiums: { contest: ContestSlug; places: ResultPlace[]; unsettled: boolean }[];
+};
 
 function AdminPage() {
   const [pass, setPass] = useState<string | null>(null);
@@ -242,6 +253,14 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
         </div>
       </div>
 
+      <ResultsBox list={list} busy={busy} act={act} call={call} />
+
+      <SpotEntry
+        list={list}
+        call={call}
+        onAdded={(text) => void load().then(() => setNote({ kind: "ok", text }))}
+      />
+
       <div className="mt-6 flex flex-wrap items-end gap-3">
         <label className="block">
           <span className="text-sm font-bold">Contest</span>
@@ -277,7 +296,7 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
               xlsxFile(
                 teamsSheet(all),
                 "Bot Forge teams",
-                [12, 12, 22, 26, 16, 34, 14, 28, 9, 15, 24, 20],
+                [12, 12, 22, 26, 16, 34, 14, 28, 9, 11, 15, 24, 20],
               ),
             )
           }
@@ -327,6 +346,11 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
                     <b className="font-mono">{t.code}</b>
                     <span className="block font-bold">{t.name}</span>
                     <span className="block text-muted-foreground">{c?.title}</span>
+                    {t.spot && (
+                      <span className="mt-1 inline-block border-2 border-border bg-lens px-1.5 text-xs font-bold text-ink">
+                        SPOT ENTRY
+                      </span>
+                    )}
                   </td>
                   <td className={td}>
                     <ol className="list-decimal pl-4">
@@ -453,5 +477,155 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
         </form>
       </details>
     </section>
+  );
+}
+
+type Call = <T>(path: string, init?: RequestInit) => Promise<T>;
+
+/** What the results page will show, and the switch that publishes it. */
+function ResultsBox({
+  list,
+  busy,
+  act,
+  call,
+}: {
+  list: List;
+  busy: boolean;
+  act: (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+  call: Call;
+}) {
+  return (
+    <div className="mt-6 border-2 border-border bg-card p-4 shadow-hard">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-pixel text-[10px] text-primary">RESULTS PAGE</p>
+          <p className="mt-1 font-bold">
+            {list.published
+              ? "Published: everyone can see the winners now."
+              : "Private: the results page says they are coming soon."}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            The referees and the judge record results on the{" "}
+            <Link to="/events/bot-forge/referee" className="underline">
+              referee page
+            </Link>{" "}
+            and the{" "}
+            <Link to="/events/bot-forge/judge" className="underline">
+              Shark Tank judge page
+            </Link>
+            . This is what the{" "}
+            <Link to="/events/bot-forge/results" className="underline">
+              results page
+            </Link>{" "}
+            will show.
+          </p>
+        </div>
+        <button
+          type="button"
+          className={list.published ? plain : primary}
+          disabled={busy}
+          onClick={() => {
+            if (
+              !list.published &&
+              !window.confirm("Publish the results? Everyone can see the winners and their names.")
+            )
+              return;
+            void act(
+              () =>
+                call("admin/publish", {
+                  method: "PUT",
+                  body: JSON.stringify({ published: !list.published }),
+                }),
+              list.published ? "Results hidden again." : "Results published.",
+            );
+          }}
+        >
+          {list.published ? "Hide the results" : "Publish the results"}
+        </button>
+      </div>
+      <ul className="mt-4 grid gap-3 md:grid-cols-3">
+        {list.podiums.map((p) => (
+          <li key={p.contest} className="border-2 border-border bg-background p-3">
+            <p className="font-bold">{contestBySlug(p.contest)?.title}</p>
+            {p.places.length ? (
+              <ol className="mt-1 list-decimal pl-5">
+                {p.places.map((pl) => (
+                  <li key={pl.place}>{pl.name}</li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm text-muted-foreground">No result yet.</p>
+            )}
+            {p.unsettled && (
+              <p className="mt-1 text-sm font-bold text-destructive">
+                A tie for a prize is not settled yet.
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A team that registers at the desk on the day. It pays there, so it is saved as paid. */
+function SpotEntry({
+  list,
+  call,
+  onAdded,
+}: {
+  list: List;
+  call: Call;
+  onAdded: (text: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(0);
+  return (
+    <details
+      className="mt-6 border-2 border-border bg-card p-4 shadow-hard"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary className="cursor-pointer font-bold">
+        Spot entry at the venue{" "}
+        <span className="font-normal text-muted-foreground">
+          ({list.spotOpen ? "open today" : `only on ${eventDate(botForge)}`})
+        </span>
+      </summary>
+      {!list.spotOpen ? (
+        <p className="mt-3 text-muted-foreground">
+          Spot entries open on the day of Bot Forge, {eventDate(botForge)}. They work even after
+          online registration closes.
+        </p>
+      ) : (
+        <div className="mt-4">
+          <TeamForm
+            key={form}
+            spot
+            kits={list.kits}
+            send={async (body) => {
+              const r = await call<{ team: Team; kitGone: boolean }>("admin/spot", {
+                method: "POST",
+                body: JSON.stringify(body),
+              });
+              const saved: Saved = {
+                code: r.team.code,
+                name: r.team.name,
+                contest: r.team.contest,
+                kit: r.team.kit,
+                kitGone: r.kitGone,
+              };
+              return saved;
+            }}
+            onDone={(d) => {
+              setForm((n) => n + 1);
+              onAdded(
+                `${d.code} ${d.name} added as a paid spot entry${d.kit ? ", with a club kit" : d.kitGone ? ". No kits were left" : ""}.`,
+              );
+            }}
+          />
+        </div>
+      )}
+    </details>
   );
 }
