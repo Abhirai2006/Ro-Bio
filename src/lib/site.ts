@@ -68,6 +68,8 @@ export type Contest = {
   prizes: [number, number];
   /** The code at the start of a team number, like SUMO-07. */
   code: string;
+  /** The heaviest a robot may be, battery included, or left out when the event has no robot. */
+  maxKg?: number;
 };
 
 /**
@@ -81,16 +83,45 @@ export const botForgeInfo = {
   /** Entry fee per team, in rupees. Paid by UPI when the team registers. Not refundable. */
   fee: 99,
   opensLabel: "Mon 30 Nov, 10 am",
-  closesLabel: "Sun 6 Dec, 11:59 pm",
+  closesLabel: "Mon 7 Dec, 11:59 pm",
   /** Teams that registered can still send their UPI transaction number until this moment. */
-  paymentsCloseAt: "2026-12-08T00:00:00+05:30",
+  paymentsCloseAt: "2026-12-09T00:00:00+05:30",
   /**
    * Where teams pay: the UPI ID and the name a payment app shows for it. If `id` is ever emptied, the form
    * still takes registrations and says the payment details are coming soon.
    */
   upi: { id: "abhirai2006@ybl", payee: "Abhishek Rai A" },
   /** True while the rules on the site are a draft. Every rules page says so in a banner. */
-  rulesDraft: true,
+  rulesDraft: false,
+  /**
+   * What the club lends a Robo Sumo or Robo Race team that asks for a kit: the inner working frame only. Every
+   * team makes its own shell. The kit goes back to the club after the event.
+   */
+  kit: [
+    { n: 1, what: "4WD chassis with 4 DC motors" },
+    { n: 1, what: "TB6612FNG dual channel motor driver" },
+    { n: 1, what: "ESP32-WROOM-32 DevKit" },
+    { n: 2, what: "18650 Li-ion batteries" },
+    { n: 1, what: "holder for two 18650 batteries" },
+    { n: 2, what: "sets of jumper wires (one male to male, one female to female)" },
+    { n: 1, what: "buck converter with a digital voltage display" },
+  ],
+  /** What every Robo Sumo and Robo Race team brings, with a kit or without. */
+  bring: [
+    "A screwdriver and a wire cutter.",
+    "A USB-A to Micro-USB data cable (USB 2.0, one that carries data as well as charging).",
+    "A laptop with the Arduino IDE installed. The club gives you the CP210x USB driver the ESP32 needs.",
+    "Sunboard, cardboard, foam sheet or any other material except metal, to make your robot's shell, and what you need to build it, like a glue gun.",
+  ],
+  /** What the shell may be made of. Every Robo Sumo and Robo Race team builds its own. */
+  shellFrom: "sunboard, cardboard, foam sheet or any other material except metal",
+  /**
+   * The build check on the day. The first teams to finish building (robot passes the weight and voltage check)
+   * get these build points, in order. The coordinators also give look marks out of `lookMax`.
+   * In Robo Sumo, build points plus look marks pick the teams that get a bye. In Robo Race, build points are
+   * seconds off the team's time, and each look mark is `raceSecondsPerLookMark` more seconds off.
+   */
+  build: { points: [3, 2, 1], lookMax: 5, raceSecondsPerLookMark: 1 },
   /** The Design squad's Bot Forge artwork, from the poster, shown on the Bot Forge pages. */
   art: {
     /** The Bot Forge crest. */
@@ -154,6 +185,7 @@ export const botForgeInfo = {
       kits: 5,
       prizes: [3000, 2000],
       code: "SUMO",
+      maxKg: 3,
     },
     {
       slug: "robo-race",
@@ -164,6 +196,7 @@ export const botForgeInfo = {
       kits: 5,
       prizes: [3000, 2000],
       code: "RACE",
+      maxKg: 1.5,
     },
     {
       slug: "shark-tank",
@@ -224,7 +257,7 @@ export const events: ClubEvent[] = [
     activities: botForgeInfo.contests.map((c) => ({ name: c.title, tag: "EVENT" as const })),
     registration: "open",
     opensAt: "2026-11-30T10:00:00+05:30",
-    closesAt: "2026-12-07T00:00:00+05:30",
+    closesAt: "2026-12-08T00:00:00+05:30",
   },
   {
     slug: "robo-spark",
