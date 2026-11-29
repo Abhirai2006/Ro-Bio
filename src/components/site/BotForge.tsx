@@ -380,62 +380,110 @@ export function ContestTitle({ slug, className = "" }: { slug: ContestSlug; clas
 }
 
 /**
- * The tall Bot Forge banner, hung from a rod. It unrolls as the page scrolls to it and stays down once it has
- * dropped. With reduced motion it is simply hung, fully down.
+ * The tall Bot Forge banner drop, as at a real inauguration. It waits rolled up under its rod, tied with a
+ * ribbon. Once the page has scrolled the rod well into view, the ribbon snaps, the roll falls and unrolls the
+ * banner, the poppers blast confetti and petals rain down (banner-party.ts), and it lands with a swing. A small
+ * button drops it again. With reduced motion it is simply hung, fully down, with no party.
  */
 export function BannerDrop({ className = "" }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<"rolled" | "falling" | "down">("rolled");
+  const [round, setRound] = useState(0);
+  const [still, setStill] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setStill(true);
+      setState("down");
       el.style.setProperty("--drop", "1");
-      el.dataset["dropped"] = "1";
       return;
     }
-    let most = 0;
+    el.style.setProperty("--drop", "0");
+    setState("rolled");
     let frame = 0;
-    const tick = () => {
-      frame = 0;
+    let timer = 0;
+    let stopParty: (() => void) | null = null;
+    let started = false;
+    const fall = () => {
+      setState("falling");
+      // The party lives in its own small file, loaded only when the banner drops.
+      void import("./banner-party").then((m) => {
+        if (ref.current) stopParty = m.celebrate(ref.current);
+      });
+      const t0 = performance.now();
+      // It falls like a weight: the distance grows with the square of the time.
+      const T = 1250;
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - t0) / T);
+        el.style.setProperty("--drop", (t * t).toFixed(4));
+        if (t < 1) frame = requestAnimationFrame(tick);
+        else setState("down");
+      };
+      frame = requestAnimationFrame(tick);
+    };
+    const look = () => {
+      if (started) return;
       const top = el.getBoundingClientRect().top;
-      const vh = window.innerHeight;
-      // It starts to unroll when the rod comes up into view and is all the way down when the rod nears the top.
-      const p = Math.min(1, Math.max(0, (vh * 0.92 - top) / (vh * 0.62)));
-      if (p <= most) return;
-      most = p;
-      el.style.setProperty("--drop", p.toFixed(3));
-      if (p >= 1) {
-        el.dataset["dropped"] = "1";
-        window.removeEventListener("scroll", ask);
+      // The rod is well in view: snap the ribbon a moment later.
+      if (top < window.innerHeight * 0.6 && top > -40) {
+        started = true;
+        window.removeEventListener("scroll", look);
+        timer = window.setTimeout(fall, 350);
       }
     };
-    const ask = () => {
-      if (!frame) frame = requestAnimationFrame(tick);
-    };
-    tick();
-    window.addEventListener("scroll", ask, { passive: true });
-    window.addEventListener("resize", ask);
+    if (round > 0) {
+      // Dropping it again: bring the rod back into view, then let go.
+      started = true;
+      window.scrollTo({
+        top: el.getBoundingClientRect().top + window.scrollY - 110,
+        behavior: "smooth",
+      });
+      timer = window.setTimeout(fall, 750);
+    } else {
+      look();
+      window.addEventListener("scroll", look, { passive: true });
+    }
     return () => {
-      window.removeEventListener("scroll", ask);
-      window.removeEventListener("resize", ask);
+      window.removeEventListener("scroll", look);
+      window.clearTimeout(timer);
       cancelAnimationFrame(frame);
+      stopParty?.();
     };
-  }, []);
+  }, [round]);
   const b = botForgeInfo.art.banner;
   return (
-    <figure ref={ref} className={`bf-drop ${className}`} data-dropped="0">
-      <div className="bf-drop-rod" aria-hidden="true" />
-      <div className="bf-drop-roll" aria-hidden="true" />
-      <div className="bf-drop-cloth">
-        <img
-          src={b.src}
-          alt="The Bot Forge banner: the RO-BIO name, the Bot Forge title, the crest with the poster's robots, and the Shark Tank, Robo Sumo and Robo Race titles."
-          width={b.w}
-          height={b.h}
-          loading="lazy"
-        />
-      </div>
-    </figure>
+    <div className={className}>
+      <figure ref={ref} className="bf-drop" data-state={state}>
+        <div className="bf-drop-rod" aria-hidden="true" />
+        <div className="bf-popper bf-popper-left" aria-hidden="true" />
+        <div className="bf-popper bf-popper-right" aria-hidden="true" />
+        <div className="bf-drop-ribbon" aria-hidden="true" />
+        <div className="bf-drop-curl" aria-hidden="true" />
+        <div className="bf-drop-roll" aria-hidden="true" />
+        <div className="bf-drop-cloth">
+          <img
+            src={b.src}
+            alt="The Bot Forge banner: the RO-BIO name, the Bot Forge title, the crest with the poster's robots, and the Shark Tank, Robo Sumo and Robo Race titles."
+            width={b.w}
+            height={b.h}
+            loading="lazy"
+          />
+        </div>
+      </figure>
+      {!still && state === "down" && (
+        <button
+          type="button"
+          className="bf-drop-again border-2 border-border bg-card px-3 py-1.5 text-sm font-bold shadow-hard"
+          onClick={() => {
+            setState("rolled");
+            setRound((n) => n + 1);
+          }}
+        >
+          Drop the banner again
+        </button>
+      )}
+    </div>
   );
 }
 
