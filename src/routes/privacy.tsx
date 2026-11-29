@@ -83,8 +83,10 @@ function Page() {
         saved yet), <strong>robio-recruit-admin</strong> (session storage: the admin passcode until
         the tab closes) and <strong>robio-recruit-sent</strong> (local storage, admins only: which
         result emails were opened, as numbers, no names). The Bot Forge admin page keeps its
-        passcode in <strong>robio-botforge-admin</strong> (session storage) until the tab closes.
-        Signing out removes the passcodes.
+        passcode in <strong>robio-botforge-admin</strong> (session storage) until the tab closes,
+        and the Bot Forge referee and judge pages keep theirs in{" "}
+        <strong>robio-botforge-judge</strong> (session storage) the same way. Signing out removes
+        the passcodes.
       </p>
 
       <h2>Other companies involved</h2>
@@ -162,10 +164,12 @@ function Page() {
         UPI app, between you and the account holder: this site never sees your bank details.
       </p>
       <p>
-        If a team wins, its team name and its members' names are shown on the Bot Forge results page
-        on this site, never their USNs, phone numbers or emails. Every team agrees to this when it
-        registers. We delete the rest of the registration details from this site after Bot Forge,
-        and you can ask us to delete yours sooner.
+        On the day, the student coordinators and the judge record each team's build check, match
+        results, race times and Shark Tank marks against its team number. These are not shown to the
+        public. If a team wins, its team name and its members' names are shown on the Bot Forge
+        results page on this site, never their USNs, phone numbers or emails. Every team agrees to
+        this when it registers. We delete the rest of the registration details from this site after
+        Bot Forge, and you can ask us to delete yours sooner.
       </p>
 
       <h2>Your rights</h2>
