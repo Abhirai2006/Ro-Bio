@@ -3,6 +3,7 @@ import { JsonLd } from "@/components/site/JsonLd";
 import { VenueMap } from "@/components/site/VenueMap";
 import {
   BannerDrop,
+  allBanners,
   ContestCards,
   Coordinators,
   DraftNote,
@@ -142,6 +143,10 @@ function BotForgePage() {
         </div>
       </section>
 
+      <section className="overflow-x-clip px-4 pt-14" aria-label="The Bot Forge banners">
+        <BannerDrop banners={allBanners()} className="mx-auto max-w-4xl" />
+      </section>
+
       <section
         id="contests"
         className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-16"
@@ -151,16 +156,13 @@ function BotForgePage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pt-16" aria-labelledby="day-h">
-        <div className="grid items-start gap-10 md:grid-cols-[1fr_15rem] lg:grid-cols-[1fr_17rem]">
-          <div className="max-w-3xl">
-            <SectionHead label="ON THE DAY" id="day-h">
-              {eventDate(e)}
-            </SectionHead>
-            <div className="mt-6">
-              <Schedule />
-            </div>
+        <div className="max-w-3xl">
+          <SectionHead label="ON THE DAY" id="day-h">
+            {eventDate(e)}
+          </SectionHead>
+          <div className="mt-6">
+            <Schedule />
           </div>
-          <BannerDrop className="mx-auto w-56 sm:w-64 md:w-full" />
         </div>
       </section>
 
