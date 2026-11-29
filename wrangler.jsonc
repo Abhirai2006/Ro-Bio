@@ -19,8 +19,10 @@
   // Core member recruitment (RECRUIT_STORE): applicants and judges' marks live only in this SQLite store.
   // Its two secrets, added the same way: RECRUIT_ADMIN_PASSCODE and RECRUIT_JUDGE_PASSCODE.
   // Merch likes and feedback (MERCH_STORE): random browser ids, likes and notes. Its secret: MERCH_ADMIN_PASSCODE.
-  // Bot Forge registration (BOTFORGE_STORE): teams, members and payments live only in this SQLite store.
-  // Its secret, added the same way: BOTFORGE_ADMIN_PASSCODE.
+  // Bot Forge registration (BOTFORGE_STORE): teams, members and payments live only in this SQLite store, and
+  // on the day the build checks, the Robo Sumo bracket, the Robo Race runs and the Shark Tank marks.
+  // Its secrets, added the same way: BOTFORGE_ADMIN_PASSCODE, and BOTFORGE_JUDGE_PASSCODE for the referees
+  // and the Shark Tank judge.
   "durable_objects": {
     "bindings": [
       { "name": "JUDGE_SCORES", "class_name": "JudgeScores" },
