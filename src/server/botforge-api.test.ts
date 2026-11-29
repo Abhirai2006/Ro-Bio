@@ -3,12 +3,18 @@ import { handleBotForgeApi, type BotForgeEnv } from "./botforge-api";
 import { BotForgeStore } from "./botforge-store";
 import { sqliteState } from "@/test/sqlite-state";
 import { botForge, botForgeInfo } from "@/lib/site";
+import { sumoRounds, type SumoState } from "@/lib/bot-forge-results";
+import type { PublicPodium } from "./botforge-store";
 
 const ADMIN = "admin-pass";
+const JUDGE = "judge-pass";
 // Moments around the registration window, from site.ts.
 const OPEN = Date.parse(botForge.opensAt!) + 60000;
 const BEFORE = Date.parse(botForge.opensAt!) - 60000;
 const AFTER = Date.parse(botForge.closesAt!) + 60000;
+// Midday on the day of Bot Forge, India time, and the evening before.
+const DAY = Date.parse(`${botForge.date}T12:00:00+05:30`);
+const EVE = Date.parse(`${botForge.date}T00:00:00+05:30`) - 60000;
 
 function setup(env: Partial<BotForgeEnv> = {}) {
   const store = new BotForgeStore(sqliteState(), {});
@@ -18,11 +24,19 @@ function setup(env: Partial<BotForgeEnv> = {}) {
       get: () => store as never,
     },
     BOTFORGE_ADMIN_PASSCODE: ADMIN,
+    BOTFORGE_JUDGE_PASSCODE: JUDGE,
     ...env,
   };
   const call = async (
     path: string,
-    init: { method?: string; body?: unknown; pass?: string; ip?: string; now?: number } = {},
+    init: {
+      method?: string;
+      body?: unknown;
+      pass?: string;
+      judge?: string;
+      ip?: string;
+      now?: number;
+    } = {},
   ) => {
     const res = await handleBotForgeApi(
       new Request(`https://x.test/api/bot-forge/${path}`, {
@@ -30,6 +44,7 @@ function setup(env: Partial<BotForgeEnv> = {}) {
         headers: {
           "content-type": "application/json",
           ...(init.pass !== undefined ? { "x-admin-passcode": init.pass } : {}),
+          ...(init.judge !== undefined ? { "x-judge-passcode": init.judge } : {}),
           "cf-connecting-ip": init.ip ?? "1.1.1.1",
         },
         ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
@@ -228,5 +243,190 @@ describe("Bot Forge admin", () => {
     expect(
       (await call("register", { method: "POST", body: { ...t, name: "A New Name" } })).status,
     ).toBe(200);
+  });
+});
+
+describe("Bot Forge spot entry", () => {
+  it("lets the admin add a team at the desk on the day only, already paid", async () => {
+    const { call } = setup();
+    const eve = await call("admin/spot", {
+      method: "POST",
+      body: team("robo-race"),
+      pass: ADMIN,
+      now: EVE,
+    });
+    expect(eve.status).toBe(403);
+    // Online registration is closed by then, but a spot entry still goes in.
+    expect((await call("register", { now: DAY })).data["open"]).toBe(false);
+    const r = await call("admin/spot", {
+      method: "POST",
+      body: team("robo-race", { kit: true }),
+      pass: ADMIN,
+      now: DAY,
+    });
+    expect(r.status).toBe(200);
+    expect(r.data["team"]).toMatchObject({ code: "RACE-01", pay: "paid", spot: true, kit: true });
+    const list = await call("admin/list", { pass: ADMIN, now: DAY });
+    expect(list.data["spotOpen"]).toBe(true);
+    // The public form can never make a spot entry, and the referees' passcode cannot either.
+    expect(
+      (
+        await call("admin/spot", {
+          method: "POST",
+          body: team("robo-race"),
+          judge: JUDGE,
+          now: DAY,
+        })
+      ).status,
+    ).toBe(401);
+  });
+});
+
+describe("Bot Forge on the day", () => {
+  /** Registers teams for a contest and marks them paid. Returns their ids. */
+  async function paidTeams(call: ReturnType<typeof setup>["call"], contest: string, n: number) {
+    const ids: number[] = [];
+    for (let i = 0; i < n; i++) {
+      await call("register", { method: "POST", body: team(contest) });
+      const all = (await call("admin/list", { pass: ADMIN })).data["teams"] as { id: number }[];
+      const id = all.at(-1)!.id;
+      await call(`admin/pay?id=${id}`, { method: "PUT", body: { pay: "paid" }, pass: ADMIN });
+      ids.push(id);
+    }
+    return ids;
+  }
+
+  it("opens the referee pages with the referee passcode or the admin passcode, not admin pages", async () => {
+    const { call } = setup();
+    expect((await call("judge/check", { judge: JUDGE })).status).toBe(200);
+    expect((await call("judge/check", { judge: ADMIN })).status).toBe(200);
+    expect((await call("judge/check", { judge: "nope" })).status).toBe(401);
+    expect((await call("judge/check", { pass: JUDGE })).status).toBe(401);
+    expect((await call("admin/check", { pass: JUDGE })).status).toBe(401);
+    expect(
+      (await setup({ BOTFORGE_JUDGE_PASSCODE: "" }).call("judge/check", { judge: ADMIN })).status,
+    ).toBe(200);
+    expect(
+      (
+        await setup({ BOTFORGE_JUDGE_PASSCODE: "", BOTFORGE_ADMIN_PASSCODE: "" }).call(
+          "judge/check",
+          { judge: JUDGE },
+        )
+      ).status,
+    ).toBe(503);
+  });
+
+  it("shows the referees paid teams only, with no personal details", async () => {
+    const { call } = setup();
+    await paidTeams(call, "robo-sumo", 2);
+    await call("register", { method: "POST", body: team("robo-sumo") });
+    const day = (await call("judge/day", { judge: JUDGE })).data;
+    const teams = day["teams"] as Record<string, unknown>[];
+    expect(teams).toHaveLength(2);
+    expect(Object.keys(teams[0]!).sort()).toEqual(["code", "contest", "id", "name"]);
+    expect(JSON.stringify(day)).not.toMatch(/4MU00TS|9000000000|example\.com/);
+  });
+
+  it("runs the Robo Sumo bracket from the build check to the final", async () => {
+    const { call } = setup();
+    const ids = await paidTeams(call, "robo-sumo", 3);
+    // Team 3 finishes first and looks best, so it gets the one bye in a bracket of 4.
+    await call(`judge/build?id=${ids[2]}`, {
+      method: "PUT",
+      body: { done: true, look: 5 },
+      judge: JUDGE,
+    });
+    const badLook = await call(`judge/build?id=${ids[0]}`, {
+      method: "PUT",
+      body: { look: 9 },
+      judge: JUDGE,
+    });
+    expect(badLook.status).toBe(400);
+    const drawn = await call("judge/sumo/draw", { method: "POST", body: {}, judge: JUDGE });
+    const sumo = drawn.data["sumo"] as SumoState;
+    expect(sumo.draw!.size).toBe(4);
+    expect(sumo.draw!.entries.find(([, b]) => b === null)![0]).toBe(ids[2]);
+    const again = await call("judge/sumo/draw", { method: "POST", body: {}, judge: JUDGE });
+    expect(again.status).toBe(409);
+
+    const real = sumoRounds(sumo)[0]!.find((m) => m.b !== "bye")!;
+    const win = (key: string, winner: number | null) =>
+      call("judge/sumo/winner", { method: "PUT", body: { key, winner }, judge: JUDGE });
+    expect((await win(real.key, 9999)).status).toBe(409);
+    const r1 = await win(real.key, real.a!);
+    expect(r1.status).toBe(200);
+    // Results are in, so the bracket cannot be drawn again.
+    const late = await call("judge/sumo/draw", {
+      method: "POST",
+      body: { again: true },
+      judge: JUDGE,
+    });
+    expect(late.status).toBe(409);
+    const final = sumoRounds(r1.data["sumo"] as SumoState)[1]![0]!;
+    expect((await win(final.key, ids[2]!)).status).toBe(200);
+    expect((await win(real.key, null)).status).toBe(409);
+    const podium = (
+      (await call("admin/list", { pass: ADMIN })).data["podiums"] as PublicPodium[]
+    )[0]!;
+    expect(podium.contest).toBe("robo-sumo");
+    expect(podium.places.map((p) => p.place)).toEqual([1, 2]);
+  });
+
+  it("saves race runs with penalties, a did not finish, and the tie-break run", async () => {
+    const { call } = setup();
+    const [a, b] = await paidTeams(call, "robo-race", 2);
+    const run = (id: number, body: Record<string, unknown>) =>
+      call(`judge/run?id=${id}`, { method: "PUT", body, judge: JUDGE });
+    expect((await run(a!, { run: 1, time: "41.5", pen: { wheel: 1 } })).status).toBe(200);
+    expect((await run(a!, { run: 2, dnf: true, pen: {} })).status).toBe(200);
+    expect((await run(b!, { run: 1, time: "abc", pen: {} })).status).toBe(400);
+    expect((await run(b!, { run: 4, time: "40", pen: {} })).status).toBe(400);
+    expect((await run(b!, { run: 1, time: "46.5", pen: {} })).status).toBe(200);
+    const day = (await call("judge/day", { judge: JUDGE })).data;
+    const runs = day["runs"] as { team: number; run: number; ms: number | null }[];
+    expect(runs.find((r) => r.team === a && r.run === 1)!.ms).toBe(41500);
+    expect(runs.find((r) => r.team === a && r.run === 2)!.ms).toBeNull();
+    expect((await call(`judge/run?id=${a}&run=2`, { method: "DELETE", judge: JUDGE })).status).toBe(
+      200,
+    );
+    // A Shark Tank team has no runs.
+    const [shark] = await paidTeams(call, "shark-tank", 1);
+    expect((await run(shark!, { run: 1, time: "40", pen: {} })).status).toBe(404);
+  });
+
+  it("keeps the results private until the admin publishes them, then shows names only", async () => {
+    const { call } = setup();
+    const [x, y] = await paidTeams(call, "shark-tank", 2);
+    const mark = (id: number, marks: Record<string, number>) =>
+      call(`judge/shark?id=${id}`, { method: "PUT", body: { marks }, judge: JUDGE });
+    expect((await mark(x!, { problem: 31, feasibility: 0, impact: 0, pitch: 0 })).status).toBe(400);
+    await mark(x!, { problem: 20, feasibility: 20, impact: 10, pitch: 10 });
+    await mark(y!, { problem: 25, feasibility: 15, impact: 10, pitch: 10 });
+    let list = (await call("admin/list", { pass: ADMIN })).data;
+    expect((list["podiums"] as PublicPodium[])[2]!.unsettled).toBe(true);
+    expect(
+      (await call("judge/shark/tie", { method: "PUT", body: { order: [y, x] }, judge: JUDGE }))
+        .status,
+    ).toBe(200);
+    list = (await call("admin/list", { pass: ADMIN })).data;
+    expect((list["podiums"] as PublicPodium[])[2]!.unsettled).toBe(false);
+
+    expect((await call("results")).data).toEqual({ published: false });
+    expect(
+      (await call("admin/publish", { method: "PUT", body: { published: true }, judge: JUDGE }))
+        .status,
+    ).toBe(401);
+    await call("admin/publish", { method: "PUT", body: { published: true }, pass: ADMIN });
+    const pub = (await call("results")).data;
+    expect(pub["published"]).toBe(true);
+    const shark = (pub["podiums"] as PublicPodium[]).find((p) => p.contest === "shark-tank")!;
+    expect(shark.places).toHaveLength(2);
+    expect(shark.places[0]!.members).toHaveLength(3);
+    expect(JSON.stringify(pub)).not.toMatch(/4MU00TS|9000000000|example\.com|Computer Science/);
+
+    // Deleting every team after the event clears the day too.
+    await call("admin/all", { method: "DELETE", body: { confirm: "DELETE" }, pass: ADMIN });
+    expect((await call("results")).data).toEqual({ published: false });
+    expect((await call("judge/day", { judge: JUDGE })).data["shark"]).toEqual([]);
   });
 });
