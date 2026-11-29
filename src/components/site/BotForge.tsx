@@ -180,26 +180,23 @@ export function DraftNote() {
   );
 }
 
-/** The poster's racer, crossing its lane on the blueprint mesh. */
-export function RaceArt({ className = "" }: { className?: string }) {
+/**
+ * The scene from an event's banner (the kart track, or the two sumo robots at the ring), on white as drawn,
+ * with a slow drift so the card feels alive.
+ */
+export function SceneArt({ slug, className = "" }: { slug: ContestSlug; className?: string }) {
+  const sc = botForgeInfo.art.scenes[slug];
+  if (!sc) return null;
   return (
-    <div className={`bf-mesh ${className}`} aria-hidden="true">
-      <div className="bf-lane" />
-      <div className="bf-racer">
-        <img src={botForgeInfo.art.raceBot} alt="" width={187} height={258} loading="lazy" />
-      </div>
-    </div>
-  );
-}
-
-/** The poster's sumo wrestler, shoving on the edge of the ring. */
-export function SumoArt({ className = "" }: { className?: string }) {
-  return (
-    <div className={`bf-mesh ${className}`} aria-hidden="true">
-      <div className="bf-ring" />
-      <div className="bf-sumo">
-        <img src={botForgeInfo.art.sumoBot} alt="" width={298} height={217} loading="lazy" />
-      </div>
+    <div className={`relative overflow-hidden bg-white ${className}`} aria-hidden="true">
+      <img
+        src={sc.src}
+        alt=""
+        width={sc.w}
+        height={sc.h}
+        loading="lazy"
+        className="bf-scene absolute inset-[4%] h-[92%] w-[92%] object-contain"
+      />
     </div>
   );
 }
@@ -239,10 +236,9 @@ export function PitchArt({ className = "" }: { className?: string }) {
   );
 }
 
-/** The moving art for a contest: the racer, the sumo wrestler, or the pitch slide. */
+/** The art for an event: the scene from its banner, or the judges' desk for Shark Tank. */
 export function ContestArt({ slug, className = "" }: { slug: ContestSlug; className?: string }) {
-  if (slug === "robo-race") return <RaceArt className={className} />;
-  if (slug === "robo-sumo") return <SumoArt className={className} />;
+  if (botForgeInfo.art.scenes[slug]) return <SceneArt slug={slug} className={className} />;
   return <PitchArt className={className} />;
 }
 
@@ -379,13 +375,32 @@ export function ContestTitle({ slug, className = "" }: { slug: ContestSlug; clas
   );
 }
 
+/** One banner to hang: its picture and what it shows, for screen readers. */
+export type Hanging = { src: string; w: number; h: number; alt: string };
+
+/** The main Bot Forge banner, then every event banner the Design squad has sent so far. */
+export const allBanners = (): Hanging[] => [
+  botForgeInfo.art.banner,
+  ...botForgeInfo.contests.flatMap((c) => {
+    const b = botForgeInfo.art.eventBanners[c.slug];
+    return b ? [b] : [];
+  }),
+];
+
 /**
- * The tall Bot Forge banner drop, as at a real inauguration. It waits rolled up under its rod, tied with a
- * ribbon. Once the page has scrolled the rod well into view, the ribbon snaps, the roll falls and unrolls the
- * banner, the poppers blast confetti and petals rain down (banner-party.ts), and it lands with a swing. A small
- * button drops it again. With reduced motion it is simply hung, fully down, with no party.
+ * A banner drop, as at a real inauguration: one banner or a row of them, each rolled up under its rod and tied
+ * with a ribbon. Once the page has scrolled the rods well into view, the ribbons snap together, every roll falls
+ * and unrolls its banner, two poppers at the ends blast confetti and petals rain down (banner-party.ts), and
+ * each banner lands with its own swing. A small button drops them again. With reduced motion they are simply
+ * hung, fully down, with no party.
  */
-export function BannerDrop({ className = "" }: { className?: string }) {
+export function BannerDrop({
+  banners,
+  className = "",
+}: {
+  banners: Hanging[];
+  className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"rolled" | "falling" | "down">("rolled");
   const [round, setRound] = useState(0);
@@ -407,13 +422,13 @@ export function BannerDrop({ className = "" }: { className?: string }) {
     let started = false;
     const fall = () => {
       setState("falling");
-      // The party lives in its own small file, loaded only when the banner drops.
+      // The party lives in its own small file, loaded only when the banners drop.
       void import("./banner-party").then((m) => {
         if (ref.current) stopParty = m.celebrate(ref.current);
       });
       const t0 = performance.now();
-      // It falls like a weight: the distance grows with the square of the time.
-      const T = 1250;
+      // They fall like a weight: the distance grows with the square of the time.
+      const T = 1300;
       const tick = (now: number) => {
         const t = Math.min(1, (now - t0) / T);
         el.style.setProperty("--drop", (t * t).toFixed(4));
@@ -425,7 +440,7 @@ export function BannerDrop({ className = "" }: { className?: string }) {
     const look = () => {
       if (started) return;
       const top = el.getBoundingClientRect().top;
-      // The rod is well in view: snap the ribbon a moment later.
+      // The rods are well in view: snap the ribbons a moment later.
       if (top < window.innerHeight * 0.6 && top > -40) {
         started = true;
         window.removeEventListener("scroll", look);
@@ -433,7 +448,7 @@ export function BannerDrop({ className = "" }: { className?: string }) {
       }
     };
     if (round > 0) {
-      // Dropping it again: bring the rod back into view, then let go.
+      // Dropping them again: bring the rods back into view, then let go.
       started = true;
       window.scrollTo({
         top: el.getBoundingClientRect().top + window.scrollY - 110,
@@ -451,26 +466,29 @@ export function BannerDrop({ className = "" }: { className?: string }) {
       stopParty?.();
     };
   }, [round]);
-  const b = botForgeInfo.art.banner;
   return (
     <div className={className}>
-      <figure ref={ref} className="bf-drop" data-state={state}>
-        <div className="bf-drop-rod" aria-hidden="true" />
+      <div ref={ref} className="bf-drops" data-state={state}>
         <div className="bf-popper bf-popper-left" aria-hidden="true" />
         <div className="bf-popper bf-popper-right" aria-hidden="true" />
-        <div className="bf-drop-ribbon" aria-hidden="true" />
-        <div className="bf-drop-curl" aria-hidden="true" />
-        <div className="bf-drop-roll" aria-hidden="true" />
-        <div className="bf-drop-cloth">
-          <img
-            src={b.src}
-            alt="The Bot Forge banner: the RO-BIO name, the Bot Forge title, the crest with the poster's robots, and the Shark Tank, Robo Sumo and Robo Race titles."
-            width={b.w}
-            height={b.h}
-            loading="lazy"
-          />
+        <div className={banners.length > 1 ? "bf-drop-row" : ""}>
+          {banners.map((b, i) => (
+            <figure
+              key={b.src}
+              className="bf-drop"
+              style={{ "--dir": i % 2 ? -1 : 1, "--late": `${i * 70}ms` } as React.CSSProperties}
+            >
+              <div className="bf-drop-rod" aria-hidden="true" />
+              <div className="bf-drop-ribbon" aria-hidden="true" />
+              <div className="bf-drop-curl" aria-hidden="true" />
+              <div className="bf-drop-roll" aria-hidden="true" />
+              <div className="bf-drop-cloth">
+                <img src={b.src} alt={b.alt} width={b.w} height={b.h} loading="lazy" />
+              </div>
+            </figure>
+          ))}
         </div>
-      </figure>
+      </div>
       {!still && state === "down" && (
         <button
           type="button"
@@ -480,7 +498,7 @@ export function BannerDrop({ className = "" }: { className?: string }) {
             setRound((n) => n + 1);
           }}
         >
-          Drop the banner again
+          {banners.length > 1 ? "Drop the banners again" : "Drop the banner again"}
         </button>
       )}
     </div>
