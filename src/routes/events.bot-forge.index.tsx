@@ -8,6 +8,7 @@ import {
   MechCorners,
   PrizeBanner,
   RegisterButton,
+  ResultsButton,
   Schedule,
   SectionHead,
   plainBtn,
@@ -113,6 +114,7 @@ function BotForgePage() {
               <PrizeBanner />
             </div>
             <div className="mt-8 flex flex-wrap gap-3">
+              <ResultsButton />
               <RegisterButton />
               <a href="#contests" className={plainBtn}>
                 See the events
