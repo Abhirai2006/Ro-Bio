@@ -144,7 +144,7 @@ function BotForgePage() {
       </section>
 
       <section className="overflow-x-clip px-4 pt-14" aria-label="The Bot Forge banners">
-        <BannerDrop banners={allBanners()} className="mx-auto max-w-4xl" />
+        <BannerDrop banners={allBanners()} className="mx-auto max-w-5xl" />
       </section>
 
       <section
