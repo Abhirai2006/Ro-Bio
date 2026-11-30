@@ -570,10 +570,12 @@
 }
 @media (min-width: 768px) {
   .bf-drop-row {
+    /* all the same width, a fifth of a banner apart, as in the club's sketch */
     grid-template-columns: none;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    column-gap: 2.5rem;
+    grid-auto-columns: minmax(0, 15rem);
+    justify-content: center;
+    column-gap: 3rem;
   }
   .bf-drop-row > .bf-drop:last-child:nth-child(odd) {
     grid-column: auto;
