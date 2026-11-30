@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "@/components/site/legal";
 import { canonical } from "@/lib/seo";
-import { merch, site } from "@/lib/site";
+import { botForgeInfo, merch, site } from "@/lib/site";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -86,6 +86,27 @@ function Page() {
             </a>{" "}
             by {m.author}
             {i < merch.models.length - 1 ? "; " : "."}
+          </span>
+        ))}
+      </p>
+      <p>
+        The 3D shark, robot fisherman, fishing rod and rupee notes on the Bot Forge Shark Tank page
+        are free models from Sketchfab under{" "}
+        <a href={botForgeInfo.shark.credit.licenseUrl} target="_blank" rel="noreferrer">
+          {botForgeInfo.shark.credit.license}
+        </a>
+        :{" "}
+        {[
+          { what: "3D shark", ...botForgeInfo.shark.credit },
+          ...botForgeInfo.shark.moreCredits,
+        ].map((m, i, all) => (
+          <span key={m.url}>
+            {m.what}:{" "}
+            <a href={m.url} target="_blank" rel="noreferrer">
+              {m.title}
+            </a>{" "}
+            by {m.author}
+            {i < all.length - 1 ? "; " : "."}
           </span>
         ))}
       </p>
