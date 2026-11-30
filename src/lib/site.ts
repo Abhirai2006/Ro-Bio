@@ -155,7 +155,7 @@ export const botForgeInfo = {
     },
     /**
      * Each event's own banner. They hang beside the main one and drop with it, and each also drops on its own
-     * event's page. Shark Tank's is coming: add it here when the Design squad sends it.
+     * event's page.
      */
     eventBanners: {
       "robo-sumo": {
@@ -169,6 +169,12 @@ export const botForgeInfo = {
         w: 700,
         h: 1400,
         alt: "The Robo Race banner: the Robo Race title, two robot karts racing on a track with a ramp, a loop, a tunnel, cones and a finish line, the Bot Forge title and the club mascot.",
+      },
+      "shark-tank": {
+        src: "/events/bot-forge/shark-banner.webp",
+        w: 700,
+        h: 1400,
+        alt: "The Shark Tank banner: the Shark Tank title with a shark biting a card on a fishing line, the two judges at their desk saying I'm out, the Bot Forge title and the club mascot.",
       },
     } as Partial<Record<ContestSlug, { src: string; w: number; h: number; alt: string }>>,
     /** The scene from each event's banner, used as that event's picture on the cards and its page. */
