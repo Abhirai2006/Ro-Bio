@@ -43,7 +43,6 @@ export function SharkBurst() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [mode, setMode] = useState<"wait" | "3d" | "still">("wait");
   const [hidden, setHidden] = useState(false);
-  const credit = botForgeInfo.shark.credit;
 
   const play = () => {
     timers.current.forEach((t) => window.clearTimeout(t));
@@ -228,28 +227,8 @@ export function SharkBurst() {
             </div>
           </div>
         )}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <p>
-            3D shark: “
-            <a href={credit.url} target="_blank" rel="noreferrer" className="underline">
-              {credit.title}
-            </a>
-            ” by {credit.author}, licensed{" "}
-            <a href={credit.licenseUrl} target="_blank" rel="noreferrer" className="underline">
-              {credit.license}
-            </a>
-            .
-            {botForgeInfo.shark.moreCredits.map((m) => (
-              <span key={m.url}>
-                {" "}
-                {m.what}: “
-                <a href={m.url} target="_blank" rel="noreferrer" className="underline">
-                  {m.title}
-                </a>
-                ” by {m.author}, {credit.license}.
-              </span>
-            ))}
-          </p>
+        {/* The 3D models' credits are on the Terms page, under Credits. */}
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-3 text-sm text-muted-foreground">
           {mode === "3d" && (
             <span className="flex flex-wrap gap-2">
               <button
