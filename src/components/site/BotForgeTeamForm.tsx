@@ -1,4 +1,5 @@
-// The Bot Forge team form, shared by the register page and the admin page's spot entry on the day.
+// The Bot Forge team form, shared by the register page and the admin page (spot entries on the day, and teams
+// the admin adds by hand after they have paid).
 import { Link } from "@tanstack/react-router";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { bigBtn } from "@/components/site/BotForge";
@@ -10,8 +11,8 @@ export const field = "mt-1 block w-full border-2 border-border bg-background px-
 const choice = (on: boolean) =>
   `flex cursor-pointer items-start gap-3 border-2 border-border p-4 ${on ? "bg-primary text-primary-foreground" : "bg-background"}`;
 
-type MemberForm = { name: string; usn: string; branch: string; sem: string };
-const blankMember = (): MemberForm => ({ name: "", usn: "", branch: "", sem: "" });
+export type MemberForm = { name: string; usn: string; branch: string; sem: string };
+export const blankMember = (): MemberForm => ({ name: "", usn: "", branch: "", sem: "" });
 
 /** What the server says back about a team it saved. */
 export type Saved = {
@@ -24,18 +25,21 @@ export type Saved = {
 
 /**
  * The team form. The public register page sends it to /api/bot-forge/register; the admin page uses it for
- * spot entries at the venue on the day (`spot`), sent with the admin passcode.
+ * spot entries at the venue on the day (`spot`) and for teams it adds by hand after they have paid (`byAdmin`,
+ * with a UTR box and a special-request tick that allows a smaller team and no WhatsApp or email).
  */
 export function TeamForm({
   start,
   kits,
   spot = false,
+  byAdmin = false,
   send,
   onDone,
 }: {
   start?: ContestSlug | undefined;
   kits: Record<string, number>;
   spot?: boolean;
+  byAdmin?: boolean;
   send: (body: Record<string, unknown>) => Promise<Saved>;
   onDone: (d: Saved & { phone: string }) => void;
 }) {
@@ -50,6 +54,10 @@ export function TeamForm({
   const [kit, setKit] = useState(false);
   const [consent, setConsent] = useState(false);
   const [website, setWebsite] = useState("");
+  const [special, setSpecial] = useState(false);
+  const [utr, setUtr] = useState("");
+  const staff = spot || byAdmin;
+  const least = c ? (special ? 1 : c.team[0]) : 1;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const kitsLeft = c && c.kits ? (kits[c.slug] ?? 0) : 0;
@@ -82,7 +90,8 @@ export function TeamForm({
         email,
         kit,
         consent,
-        ...(spot ? {} : { website }),
+        ...(staff ? {} : { website }),
+        ...(byAdmin ? { special, utr } : {}),
       });
       onDone({ ...r, phone });
     } catch (err) {
@@ -138,10 +147,10 @@ export function TeamForm({
       </fieldset>
 
       <label className="block">
-        <span className="font-bold">Team name *</span>
+        <span className="font-bold">Team name {special ? "(blank: the leader's name)" : "*"}</span>
         <input
           id="bf-team"
-          required
+          required={!special}
           minLength={2}
           maxLength={40}
           className={field}
@@ -155,13 +164,13 @@ export function TeamForm({
           Team members *{" "}
           {c && (
             <span className="font-normal text-muted-foreground">
-              ({c.team[0]} to {c.team[1]}, the team leader first)
+              ({least} to {c.team[1]}, the team leader first)
             </span>
           )}
         </legend>
         {members.map((m, i) => (
           <Member key={i} i={i} m={m} set={setMember}>
-            {c && members.length > c.team[0] && i > 0 && (
+            {c && members.length > least && i > 0 && (
               <button
                 type="button"
                 className="text-sm font-bold text-destructive underline"
@@ -184,14 +193,48 @@ export function TeamForm({
         )}
       </fieldset>
 
+      {byAdmin && (
+        <div className="space-y-4 border-2 border-dashed border-border p-4">
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 h-5 w-5 shrink-0"
+              checked={special}
+              onChange={(e) => setSpecial(e.target.checked)}
+            />
+            <span>
+              <b>Special request</b>
+              <span className="block text-sm text-muted-foreground">
+                The team may be smaller than the event's smallest team, down to one student, and the
+                WhatsApp number and email may be left blank. Only for teams the club has agreed to.
+              </span>
+            </span>
+          </label>
+          <label className="block">
+            <span className="font-bold">UPI transaction number (UTR)</span>
+            <input
+              id="bf-utr"
+              inputMode="numeric"
+              maxLength={16}
+              placeholder="12 digits, blank if paid in cash"
+              className={field}
+              value={utr}
+              onChange={(e) => setUtr(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
+
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="block">
-          <span className="font-bold">Team leader's WhatsApp number *</span>
+          <span className="font-bold">
+            Team leader's WhatsApp number {special ? "(optional)" : "*"}
+          </span>
           <input
             id="bf-phone"
             type="tel"
             inputMode="tel"
-            required
+            required={!special}
             maxLength={16}
             autoComplete="tel"
             placeholder="10 digits"
@@ -201,11 +244,11 @@ export function TeamForm({
           />
         </label>
         <label className="block">
-          <span className="font-bold">Team leader's email *</span>
+          <span className="font-bold">Team leader's email {special ? "(optional)" : "*"}</span>
           <input
             id="bf-email"
             type="email"
-            required
+            required={!special}
             maxLength={120}
             autoComplete="email"
             className={field}
@@ -238,7 +281,7 @@ export function TeamForm({
       )}
 
       {/* People never see this box. Bots fill it in, and the server then saves nothing. */}
-      {!spot && (
+      {!staff && (
         <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
           <label>
             Website
@@ -262,7 +305,7 @@ export function TeamForm({
           onChange={(e) => setConsent(e.target.checked)}
         />
         <span className="text-sm">
-          {spot && <b>Read this to the team, then tick it if they agree. </b>}I agree that RO-BIO
+          {staff && <b>Read this to the team, then tick it if they agree. </b>}I agree that RO-BIO
           may use these details only to run Bot Forge: to check our team in, contact our team leader
           and make our certificates. If our team wins, our team name and our members' names will be
           shown on the Bot Forge results page. Every member has agreed to this.{" "}
@@ -278,18 +321,26 @@ export function TeamForm({
         </p>
       )}
       <button type="submit" className={bigBtn} disabled={busy}>
-        {busy ? "Sending..." : spot ? "Add this spot entry" : "Register our team"}
+        {busy
+          ? "Sending..."
+          : spot
+            ? "Add this spot entry"
+            : byAdmin
+              ? "Add this team"
+              : "Register our team"}
       </button>
       <p className="text-sm text-muted-foreground">
         {spot
           ? `A spot entry is saved as paid. Take the ${rupees(botForgeInfo.fee)} fee at the desk first.`
-          : `Next you pay ${rupees(botForgeInfo.fee)} by UPI and send us the transaction number.`}
+          : byAdmin
+            ? "The team is saved as paid. Add it only once you have its fee."
+            : `Next you pay ${rupees(botForgeInfo.fee)} by UPI and send us the transaction number.`}
       </p>
     </form>
   );
 }
 
-function Member({
+export function Member({
   i,
   m,
   set,
