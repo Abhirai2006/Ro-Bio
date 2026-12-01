@@ -152,7 +152,14 @@ export class BotForgeStore extends DurableObject {
    * left; `kitGone` says it asked but the kits had run out. Refused when a USN is already in a team or the
    * team name is taken.
    */
-  register(t: NewTeam, spot = false): Registered {
+  register(
+    t: NewTeam,
+    /** A spot entry on the day, or a team the admin adds by hand: both are saved as paid, with a UTR if one was given. */
+    how: { spot?: boolean; byAdmin?: boolean; utr?: string } = {},
+  ): Registered | { taken: "utr" } {
+    const spot = !!how.spot;
+    const paid = spot || !!how.byAdmin;
+    if (how.utr && this.row("utr", how.utr)) return { taken: "utr" };
     const sql = this.ctx.storage.sql;
     const { n } = sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM teams").one();
     if (n >= TEAM_CAP) return { full: true };
@@ -173,7 +180,7 @@ export class BotForgeStore extends DurableObject {
       .one();
     const code = teamCode(c, next);
     sql.exec(
-      "INSERT INTO teams (contest, num, code, name, name_key, members, phone, email, kit, pay, spot, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO teams (contest, num, code, name, name_key, members, phone, email, kit, utr, pay, spot, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       c.slug,
       next,
       code,
@@ -183,8 +190,9 @@ export class BotForgeStore extends DurableObject {
       t.phone,
       t.email,
       kit ? 1 : 0,
-      // A spot entry pays at the desk, so the admin adds it already paid.
-      spot ? "paid" : "unpaid",
+      how.utr || null,
+      // A spot entry pays at the desk, and the admin adds a team by hand once it has paid.
+      paid ? "paid" : "unpaid",
       spot ? 1 : 0,
       Date.now(),
     );
@@ -221,6 +229,59 @@ export class BotForgeStore extends DurableObject {
     if (on && !team.kit && (this.kitsLeft()[team.contest] ?? 0) <= 0) return "full";
     this.ctx.storage.sql.exec("UPDATE teams SET kit = ? WHERE id = ?", on ? 1 : 0, id);
     return this.row("id", id);
+  }
+
+  /**
+   * The admin fixes a team: its event and its members. A team that moves to another event gets that event's
+   * next team number; its payment stays as it was. It keeps or gets a club kit only while one is left in its
+   * event (`kitGone` says it wanted one and none was left). Each USN can still be in one team only. Moving
+   * event clears anything the referees saved for it under the old one.
+   */
+  edit(
+    id: number,
+    t: NewTeam,
+  ): { team: Team; kitGone: boolean } | { taken: "usn"; usn: string } | null {
+    const sql = this.ctx.storage.sql;
+    const old = this.row("id", id);
+    if (!old) return null;
+    for (const m of t.members) {
+      if (!m.usn) continue;
+      const other = sql
+        .exec<{ team_id: number }>("SELECT team_id FROM students WHERE usn = ?", m.usn)
+        .toArray()[0];
+      if (other && other.team_id !== id) return { taken: "usn", usn: m.usn };
+    }
+    const c = contestBySlug(t.contest)!;
+    const moved = old.contest !== c.slug;
+    let num = sql.exec<{ num: number }>("SELECT num FROM teams WHERE id = ?", id).one().num;
+    let code = old.code;
+    if (moved) {
+      num = sql
+        .exec<{
+          next: number;
+        }>("SELECT COALESCE(MAX(num), 0) + 1 AS next FROM teams WHERE contest = ?", c.slug)
+        .one().next;
+      code = teamCode(c, num);
+    }
+    // Kits left in the event, not counting the one this team already holds there.
+    const free = (this.kitsLeft()[c.slug] ?? 0) + (!moved && old.kit && c.kits > 0 ? 1 : 0);
+    const kit = c.kits > 0 && t.kit && free > 0;
+    sql.exec(
+      "UPDATE teams SET contest = ?, num = ?, code = ?, members = ?, kit = ? WHERE id = ?",
+      c.slug,
+      num,
+      code,
+      JSON.stringify(t.members),
+      kit ? 1 : 0,
+      id,
+    );
+    sql.exec("DELETE FROM students WHERE team_id = ?", id);
+    for (const m of t.members)
+      if (m.usn) sql.exec("INSERT INTO students (usn, team_id) VALUES (?, ?)", m.usn, id);
+    if (moved)
+      for (const table of ["builds", "runs", "shark"])
+        sql.exec(`DELETE FROM ${table} WHERE team_id = ?`, id);
+    return { team: this.row("id", id)!, kitGone: t.kit && !kit };
   }
 
   remove(id: number): boolean {
