@@ -311,15 +311,23 @@ type Check<T> = { ok: true; value: T } | { ok: false; error: string };
  * Checks a team sent from the registration form. A 1st semester student may leave the USN blank, because
  * many do not have one yet, as on the recruitment form. Everyone else must give one.
  */
-export function validateTeam(raw: unknown): Check<NewTeam> {
+export function validateTeam(
+  raw: unknown,
+  /**
+   * A special request the admin adds by hand: the team may be smaller than the event's smallest team (at least
+   * 1), the leader's WhatsApp and email may be left blank, and a blank team name takes the leader's name.
+   * Only the admin page can send this; the public form never can.
+   */
+  special = false,
+): Check<NewTeam> {
   if (!raw || typeof raw !== "object") return { ok: false, error: "Fill in the form first." };
   const b = raw as Record<string, unknown>;
   if (!isContest(b["contest"])) return { ok: false, error: "Pick the event your team enters." };
   const c = contestBySlug(b["contest"])!;
-  const name = cleanTeamName(b["name"]);
-  if (name.length < 2) return { ok: false, error: "Give your team a name." };
+  let name = cleanTeamName(b["name"]);
+  if (name.length < 2 && !special) return { ok: false, error: "Give your team a name." };
   const list: unknown[] = Array.isArray(b["members"]) ? b["members"] : [];
-  const [min, max] = c.team;
+  const [min, max] = special ? [1, c.team[1]] : c.team;
   if (list.length < min || list.length > max)
     return { ok: false, error: `A ${c.title} team has ${min} to ${max} members.` };
   const members: TeamMember[] = [];
@@ -344,10 +352,14 @@ export function validateTeam(raw: unknown): Check<NewTeam> {
       return { ok: false, error: `Pick the branch of ${person}.` };
     members.push({ name: person, usn, branch, sem });
   }
+  if (name.length < 2) name = cleanTeamName(members[0]!.name);
+  const typedPhone = typeof b["phone"] === "string" ? b["phone"].trim() : "";
   const phone = cleanMobile(b["phone"]);
-  if (!phone) return { ok: false, error: "Type the team leader's 10 digit WhatsApp number." };
+  if (!phone && !(special && !typedPhone))
+    return { ok: false, error: "Type the team leader's 10 digit WhatsApp number." };
   const email = cleanEmail(b["email"]);
-  if (!email || !isEmail(email)) return { ok: false, error: "Type the team leader's email." };
+  if ((!email || !isEmail(email)) && !(special && !email))
+    return { ok: false, error: "Type the team leader's email." };
   if (b["consent"] !== true)
     return { ok: false, error: "Tick the box to say we may use these details for Bot Forge." };
   return {
