@@ -230,7 +230,7 @@ export const botForgeInfo = {
       title: "Robo Sumo",
       pitch: "Build a robot at the venue and push the other robot out of the ring.",
       team: [3, 5],
-      kits: 5,
+      kits: 6,
       prizes: [3000, 2000],
       code: "SUMO",
       maxKg: 3,
@@ -241,7 +241,7 @@ export const botForgeInfo = {
       pitch:
         "Build a remote controlled robot and race it round an obstacle track against the clock.",
       team: [3, 5],
-      kits: 5,
+      kits: 6,
       prizes: [3000, 2000],
       code: "RACE",
       maxKg: 1.5,
