@@ -1,7 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { TeamForm, type Saved } from "@/components/site/BotForgeTeamForm";
+import {
+  blankMember,
+  Member,
+  TeamForm,
+  type MemberForm,
+  type Saved,
+} from "@/components/site/BotForgeTeamForm";
 import type { ResultPlace } from "@/components/site/BotForge";
 import { botForgeApi, PAY_LABEL, teamsSheet, type PayStatus, type Team } from "@/lib/bot-forge";
 import { xlsxFile } from "@/lib/xlsx";
@@ -147,6 +153,7 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
   const [show, setShow] = useState<ContestSlug | "all">("all");
   const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
 
   const call = useCallback(
     <T,>(path: string, init: RequestInit = {}) => botForgeApi<T>(path, init, pass),
@@ -261,6 +268,12 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
         onAdded={(text) => void load().then(() => setNote({ kind: "ok", text }))}
       />
 
+      <AddTeam
+        list={list}
+        call={call}
+        onAdded={(text) => void load().then(() => setNote({ kind: "ok", text }))}
+      />
+
       <div className="mt-6 flex flex-wrap items-end gap-3">
         <label className="block">
           <span className="text-sm font-bold">Contest</span>
@@ -341,104 +354,132 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
             {teams.map((t) => {
               const c = contestBySlug(t.contest);
               return (
-                <tr key={t.id}>
-                  <td className={td}>
-                    <b className="font-mono">{t.code}</b>
-                    <span className="block font-bold">{t.name}</span>
-                    <span className="block text-muted-foreground">{c?.title}</span>
-                    {t.spot && (
-                      <span className="mt-1 inline-block border-2 border-border bg-lens px-1.5 text-xs font-bold text-ink">
-                        SPOT ENTRY
-                      </span>
-                    )}
-                  </td>
-                  <td className={td}>
-                    <ol className="list-decimal pl-4">
-                      {t.members.map((m) => (
-                        <li key={m.name + m.usn}>
-                          {m.name}{" "}
-                          <span className="font-mono text-muted-foreground">
-                            {m.usn || "no USN yet"}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {m.branch}, sem {m.sem}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  </td>
-                  <td className={td}>
-                    <a href={`tel:+91${t.phone}`} className="font-mono underline">
-                      {t.phone}
-                    </a>
-                    <span className="block break-all">{t.email}</span>
-                  </td>
-                  <td className={td}>
-                    {c?.kits ? (
-                      <button
-                        type="button"
-                        className={plain}
+                <Fragment key={t.id}>
+                  <tr>
+                    <td className={td}>
+                      <b className="font-mono">{t.code}</b>
+                      <span className="block font-bold">{t.name}</span>
+                      <span className="block text-muted-foreground">{c?.title}</span>
+                      {t.spot && (
+                        <span className="mt-1 inline-block border-2 border-border bg-lens px-1.5 text-xs font-bold text-ink">
+                          SPOT ENTRY
+                        </span>
+                      )}
+                    </td>
+                    <td className={td}>
+                      <ol className="list-decimal pl-4">
+                        {t.members.map((m) => (
+                          <li key={m.name + m.usn}>
+                            {m.name}{" "}
+                            <span className="font-mono text-muted-foreground">
+                              {m.usn || "no USN yet"}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {m.branch}, sem {m.sem}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    </td>
+                    <td className={td}>
+                      <a href={`tel:+91${t.phone}`} className="font-mono underline">
+                        {t.phone}
+                      </a>
+                      <span className="block break-all">{t.email}</span>
+                    </td>
+                    <td className={td}>
+                      {c?.kits ? (
+                        <button
+                          type="button"
+                          className={plain}
+                          disabled={busy}
+                          onClick={() =>
+                            void act(
+                              () =>
+                                call(`admin/kit?id=${t.id}`, {
+                                  method: "PUT",
+                                  body: JSON.stringify({ on: !t.kit }),
+                                }),
+                              t.kit ? `Kit taken back from ${t.code}.` : `Kit given to ${t.code}.`,
+                            )
+                          }
+                        >
+                          {t.kit ? "Has a kit: take back" : "No kit: give one"}
+                        </button>
+                      ) : (
+                        <span className="text-muted-foreground">None needed</span>
+                      )}
+                    </td>
+                    <td className={td}>
+                      <span className="block font-mono">{t.utr || "no UTR yet"}</span>
+                      <select
+                        className="mt-1 border-2 border-border bg-background px-2 py-1"
+                        value={t.pay}
                         disabled={busy}
-                        onClick={() =>
+                        aria-label={`Payment for ${t.code}`}
+                        onChange={(e) =>
                           void act(
                             () =>
-                              call(`admin/kit?id=${t.id}`, {
+                              call(`admin/pay?id=${t.id}`, {
                                 method: "PUT",
-                                body: JSON.stringify({ on: !t.kit }),
+                                body: JSON.stringify({ pay: e.target.value as PayStatus }),
                               }),
-                            t.kit ? `Kit taken back from ${t.code}.` : `Kit given to ${t.code}.`,
+                            `${t.code}: ${PAY_LABEL[e.target.value as PayStatus]}.`,
                           )
                         }
                       >
-                        {t.kit ? "Has a kit: take back" : "No kit: give one"}
+                        {(Object.keys(PAY_LABEL) as PayStatus[]).map((p) => (
+                          <option key={p} value={p}>
+                            {PAY_LABEL[p]}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className={td}>
+                      <button
+                        type="button"
+                        className={`${plain} mb-2 block`}
+                        disabled={busy}
+                        aria-expanded={editing === t.id}
+                        onClick={() => setEditing(editing === t.id ? null : t.id)}
+                      >
+                        {editing === t.id ? "Close" : "Edit"}
                       </button>
-                    ) : (
-                      <span className="text-muted-foreground">None needed</span>
-                    )}
-                  </td>
-                  <td className={td}>
-                    <span className="block font-mono">{t.utr || "no UTR yet"}</span>
-                    <select
-                      className="mt-1 border-2 border-border bg-background px-2 py-1"
-                      value={t.pay}
-                      disabled={busy}
-                      aria-label={`Payment for ${t.code}`}
-                      onChange={(e) =>
-                        void act(
-                          () =>
-                            call(`admin/pay?id=${t.id}`, {
-                              method: "PUT",
-                              body: JSON.stringify({ pay: e.target.value as PayStatus }),
-                            }),
-                          `${t.code}: ${PAY_LABEL[e.target.value as PayStatus]}.`,
-                        )
-                      }
-                    >
-                      {(Object.keys(PAY_LABEL) as PayStatus[]).map((p) => (
-                        <option key={p} value={p}>
-                          {PAY_LABEL[p]}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className={td}>
-                    <button
-                      type="button"
-                      className={`${plain} text-destructive`}
-                      disabled={busy}
-                      onClick={() => {
-                        if (!window.confirm(`Delete ${t.code} (${t.name})? This cannot be undone.`))
-                          return;
-                        void act(
-                          () => call(`admin/team?id=${t.id}`, { method: "DELETE" }),
-                          `${t.code} deleted.`,
-                        );
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
+                      <button
+                        type="button"
+                        className={`${plain} text-destructive`}
+                        disabled={busy}
+                        onClick={() => {
+                          if (
+                            !window.confirm(`Delete ${t.code} (${t.name})? This cannot be undone.`)
+                          )
+                            return;
+                          void act(
+                            () => call(`admin/team?id=${t.id}`, { method: "DELETE" }),
+                            `${t.code} deleted.`,
+                          );
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                  {editing === t.id && (
+                    <tr>
+                      <td className={`${td} bg-secondary`} colSpan={6}>
+                        <EditTeam
+                          team={t}
+                          kits={list.kits}
+                          call={call}
+                          onSaved={(text) => {
+                            setEditing(null);
+                            void load().then(() => setNote({ kind: "ok", text }));
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
             {!teams.length && (
@@ -627,5 +668,205 @@ function SpotEntry({
         </div>
       )}
     </details>
+  );
+}
+
+/** A team the club adds by hand on any day, once it has paid: for example a special request. */
+function AddTeam({
+  list,
+  call,
+  onAdded,
+}: {
+  list: List;
+  call: Call;
+  onAdded: (text: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(0);
+  return (
+    <details
+      className="mt-6 border-2 border-border bg-card p-4 shadow-hard"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary className="cursor-pointer font-bold">
+        Add a team by hand{" "}
+        <span className="font-normal text-muted-foreground">
+          (any day, saved as paid; tick special request for a smaller team)
+        </span>
+      </summary>
+      <div className="mt-4">
+        <TeamForm
+          key={form}
+          byAdmin
+          kits={list.kits}
+          send={async (body) => {
+            const r = await call<{ team: Team; kitGone: boolean }>("admin/add", {
+              method: "POST",
+              body: JSON.stringify(body),
+            });
+            return {
+              code: r.team.code,
+              name: r.team.name,
+              contest: r.team.contest,
+              kit: r.team.kit,
+              kitGone: r.kitGone,
+            };
+          }}
+          onDone={(d) => {
+            setForm((n) => n + 1);
+            onAdded(`${d.code} ${d.name} added, marked paid.`);
+          }}
+        />
+      </div>
+    </details>
+  );
+}
+
+const toForm = (m: Team["members"][number]): MemberForm => ({
+  name: m.name,
+  usn: m.usn,
+  branch: m.branch,
+  sem: String(m.sem),
+});
+
+/**
+ * Fixes a team: moves it to another event (it gets a new team number there; its payment stays), changes its
+ * members, and gives or takes back its club kit. Its name, leader's number and email stay as they are.
+ */
+function EditTeam({
+  team,
+  kits,
+  call,
+  onSaved,
+}: {
+  team: Team;
+  kits: Record<string, number>;
+  call: Call;
+  onSaved: (text: string) => void;
+}) {
+  const [contest, setContest] = useState<ContestSlug>(team.contest);
+  const [members, setMembers] = useState<MemberForm[]>(() => team.members.map(toForm));
+  const [kit, setKit] = useState(team.kit);
+  const c = contestBySlug(contest)!;
+  const [special, setSpecial] = useState(team.members.length < c.team[0]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const least = special ? 1 : c.team[0];
+  const moved = contest !== team.contest;
+  // Kits free in the chosen event, counting the one this team holds there now.
+  const free = (kits[contest] ?? 0) + (!moved && team.kit ? 1 : 0);
+  const setMember = (i: number, k: keyof MemberForm, v: string) =>
+    setMembers((all) => all.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await call<{ team: Team; kitGone: boolean }>(`admin/team?id=${team.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          contest,
+          members: members.map((m) => ({ ...m, sem: Number(m.sem) })),
+          kit: c.kits > 0 && kit,
+          special,
+        }),
+      });
+      onSaved(
+        `${team.code} saved${r.team.code !== team.code ? `: it is now ${r.team.code} in ${c.title}` : ""}${r.team.kit ? ", with a club kit" : r.kitGone ? ". No kit was left" : ""}.`,
+      );
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={(e) => void save(e)} className="space-y-4 p-2">
+      <p className="font-bold">
+        Edit {team.code} {team.name}
+      </p>
+      <label className="block max-w-xs">
+        <span className="text-sm font-bold">Event</span>
+        <select
+          className={input}
+          value={contest}
+          onChange={(e) => {
+            const next = contestBySlug(e.target.value)!;
+            setContest(next.slug);
+            if (!next.kits) setKit(false);
+            setMembers((all) => all.slice(0, next.team[1]));
+          }}
+        >
+          {botForgeInfo.contests.map((o) => (
+            <option key={o.slug} value={o.slug}>
+              {o.title}
+            </option>
+          ))}
+        </select>
+        {moved && (
+          <span className="mt-1 block text-sm text-muted-foreground">
+            It gets a new {c.title} team number. Its payment stays as it is.
+          </span>
+        )}
+      </label>
+      <div className="space-y-3">
+        {members.map((m, i) => (
+          <Member key={i} i={i} m={m} set={setMember}>
+            {members.length > least && i > 0 && (
+              <button
+                type="button"
+                className="text-sm font-bold text-destructive underline"
+                onClick={() => setMembers((all) => all.filter((_, j) => j !== i))}
+              >
+                Remove member {i + 1}
+              </button>
+            )}
+          </Member>
+        ))}
+        {members.length < c.team[1] && (
+          <button
+            type="button"
+            className={plain}
+            onClick={() => setMembers((all) => [...all, blankMember()])}
+          >
+            Add a member
+          </button>
+        )}
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-5 w-5"
+          checked={special}
+          onChange={(e) => setSpecial(e.target.checked)}
+        />
+        <span>
+          <b>Special request:</b> allow fewer than {c.team[0]} members.
+        </span>
+      </label>
+      {c.kits > 0 && (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-5 w-5"
+            checked={kit}
+            disabled={!kit && free <= 0}
+            onChange={(e) => setKit(e.target.checked)}
+          />
+          <span>
+            <b>Club kit</b> ({free > 0 ? `${free} of ${c.kits} free for this team` : "none left"})
+          </span>
+        </label>
+      )}
+      {error && (
+        <p role="alert" className="font-bold text-destructive">
+          {error}
+        </p>
+      )}
+      <button type="submit" className={primary} disabled={busy}>
+        {busy ? "Saving..." : "Save the changes"}
+      </button>
+    </form>
   );
 }
