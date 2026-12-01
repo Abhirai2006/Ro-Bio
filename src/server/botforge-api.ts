@@ -223,6 +223,32 @@ export async function handleBotForgeApi(
     });
 
   // A team that comes to the desk on the day. It pays there, so it is saved as paid.
+  // A team the admin adds by hand on any day, after it has paid: a special request may be smaller than the
+  // event's smallest team, with the leader's WhatsApp and email left blank.
+  if (action === "add" && method === "POST") {
+    const b = (await readBody(request)) ?? {};
+    const v = validateTeam(b, b["special"] === true);
+    if (!v.ok) return json({ error: v.error }, 400);
+    const typed = typeof b["utr"] === "string" ? b["utr"].trim() : "";
+    const utr = cleanUtr(typed);
+    if (typed && !utr) return json({ error: "A UPI transaction number (UTR) has 12 digits." }, 400);
+    const saved = await store.register(v.value, { byAdmin: true, ...(utr ? { utr } : {}) });
+    if ("taken" in saved)
+      return json(
+        {
+          error:
+            saved.taken === "usn"
+              ? `The USN ${saved.usn} is already in a Bot Forge team.`
+              : saved.taken === "utr"
+                ? "That UTR is already used for another team."
+                : "Another team already has that name.",
+        },
+        409,
+      );
+    if ("full" in saved) return json({ error: "The list is full." }, 503);
+    return json({ ok: true, team: saved.team, kitGone: saved.kitGone });
+  }
+
   if (action === "spot" && method === "POST") {
     if (!spotEntryOpen(now))
       return json(
@@ -231,7 +257,7 @@ export async function handleBotForgeApi(
       );
     const v = validateTeam(await readBody(request));
     if (!v.ok) return json({ error: v.error }, 400);
-    const saved = await store.register(v.value, true);
+    const saved = await store.register(v.value, { spot: true });
     if ("taken" in saved)
       return json(
         {
@@ -278,6 +304,33 @@ export async function handleBotForgeApi(
     if (r === "full")
       return json({ error: "Every kit for this contest is out. Take one back first." }, 409);
     return json({ team: r });
+  }
+
+  // The admin fixes a team's event, members and kit. Its name, leader's number and email stay as they are.
+  if (action === "team" && method === "PUT") {
+    if (needId()) return json({ error: needId() }, 400);
+    const old = (await store.list()).find((t) => t.id === id);
+    if (!old) return json({ error: "No such team." }, 404);
+    const b = (await readBody(request)) ?? {};
+    const v = validateTeam(
+      {
+        contest: b["contest"],
+        members: b["members"],
+        kit: b["kit"] === true,
+        name: old.name,
+        phone: old.phone,
+        email: old.email,
+        consent: true,
+      },
+      // a team the admin added as a special request may stay small
+      b["special"] === true,
+    );
+    if (!v.ok) return json({ error: v.error }, 400);
+    const r = await store.edit(id, v.value);
+    if (!r) return json({ error: "No such team." }, 404);
+    if ("taken" in r)
+      return json({ error: `The USN ${r.usn} is already in another Bot Forge team.` }, 409);
+    return json(r);
   }
 
   if (action === "team" && method === "DELETE") {
