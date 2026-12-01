@@ -5,6 +5,7 @@ import { sqliteState } from "@/test/sqlite-state";
 import { botForge, botForgeInfo } from "@/lib/site";
 import { sumoRounds, type SumoState } from "@/lib/bot-forge-results";
 import type { PublicPodium } from "./botforge-store";
+import type { Team } from "@/lib/bot-forge";
 
 const ADMIN = "admin-pass";
 const JUDGE = "judge-pass";
@@ -428,5 +429,96 @@ describe("Bot Forge on the day", () => {
     await call("admin/all", { method: "DELETE", body: { confirm: "DELETE" }, pass: ADMIN });
     expect((await call("results")).data).toEqual({ published: false });
     expect((await call("judge/day", { judge: JUDGE })).data["shark"]).toEqual([]);
+  });
+});
+
+describe("Bot Forge admin fixes", () => {
+  it("moves a whole team to another event with a kit, and adds a member", async () => {
+    const { call } = setup();
+    await call("register", { method: "POST", body: team("shark-tank") });
+    const id = ((await call("admin/list", { pass: ADMIN })).data["teams"] as { id: number }[])[0]!
+      .id;
+    const t = ((await call("admin/list", { pass: ADMIN })).data["teams"] as Team[])[0]!;
+    const r = await call(`admin/team?id=${id}`, {
+      method: "PUT",
+      pass: ADMIN,
+      body: { contest: "robo-sumo", members: [...t.members, member(next++)], kit: true },
+    });
+    expect(r.status).toBe(200);
+    expect(r.data["team"]).toMatchObject({ contest: "robo-sumo", code: "SUMO-01", kit: true });
+    expect((r.data["team"] as Team).members).toHaveLength(4);
+    // The name, leader's number and email stay as they were.
+    expect(r.data["team"]).toMatchObject({ name: t.name, phone: t.phone, email: t.email });
+    // The judge passcode cannot edit teams.
+    expect(
+      (await call(`admin/team?id=${id}`, { method: "PUT", judge: JUDGE, body: {} })).status,
+    ).toBe(401);
+  });
+  it("keeps each USN to one team, and gives no kit once they are all out", async () => {
+    const { call } = setup();
+    const kits = botForgeInfo.contests.find((c) => c.slug === "robo-race")!.kits;
+    expect(kits).toBe(6);
+    for (let i = 0; i < kits; i++)
+      await call("register", { method: "POST", body: team("robo-race", { kit: true }) });
+    const a = team("robo-sumo");
+    await call("register", { method: "POST", body: a });
+    const list = (await call("admin/list", { pass: ADMIN })).data["teams"] as Team[];
+    const sumo = list.find((t) => t.contest === "robo-sumo")!;
+    const moved = await call(`admin/team?id=${sumo.id}`, {
+      method: "PUT",
+      pass: ADMIN,
+      body: { contest: "robo-race", members: sumo.members, kit: true },
+    });
+    expect(moved.data["team"]).toMatchObject({ code: "RACE-07", kit: false });
+    expect(moved.data["kitGone"]).toBe(true);
+    const race = list.find((t) => t.contest === "robo-race")!;
+    const clash = await call(`admin/team?id=${race.id}`, {
+      method: "PUT",
+      pass: ADMIN,
+      body: { contest: "robo-race", members: [...race.members.slice(0, 2), sumo.members[0]] },
+    });
+    expect(clash.status).toBe(409);
+  });
+  it("adds a special request team of one, paid, with no WhatsApp or email, admin only", async () => {
+    const { call } = setup();
+    const one = {
+      contest: "shark-tank",
+      name: "",
+      members: [{ name: "Test Solo", usn: "", branch: "Computer Science & Design", sem: 1 }],
+      phone: "",
+      email: "",
+      consent: true,
+      utr: "111122223333",
+    };
+    // Not without the special request, and never from the public form.
+    expect((await call("admin/add", { method: "POST", pass: ADMIN, body: one })).status).toBe(400);
+    expect(
+      (await call("register", { method: "POST", body: { ...one, special: true } })).status,
+    ).toBe(400);
+    const r = await call("admin/add", {
+      method: "POST",
+      pass: ADMIN,
+      body: { ...one, special: true },
+      now: AFTER,
+    });
+    expect(r.status).toBe(200);
+    expect(r.data["team"]).toMatchObject({
+      name: "Test Solo",
+      pay: "paid",
+      utr: "111122223333",
+      phone: "",
+      email: "",
+    });
+    const again = await call("admin/add", {
+      method: "POST",
+      pass: ADMIN,
+      body: {
+        ...one,
+        special: true,
+        name: "Other",
+        members: [{ ...one.members[0], name: "Test Two" }],
+      },
+    });
+    expect(again.status).toBe(409);
   });
 });
