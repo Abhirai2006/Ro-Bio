@@ -522,3 +522,27 @@ describe("Bot Forge admin fixes", () => {
     expect(again.status).toBe(409);
   });
 });
+
+describe("Bot Forge participant counts", () => {
+  it("counts students and teams per event and in all, with numbers only in public", async () => {
+    const { call } = setup();
+    expect((await call("count")).data).toMatchObject({ students: 0, teams: 0 });
+    await call("register", { method: "POST", body: team("robo-sumo") });
+    await call("register", {
+      method: "POST",
+      body: team("robo-race", { members: [1, 2, 3, 4, 5].map(() => member(next++)) }),
+    });
+    const c = (await call("count")).data;
+    expect(c).toEqual({
+      students: 8,
+      teams: 2,
+      byContest: {
+        "robo-sumo": { students: 3, teams: 1 },
+        "robo-race": { students: 5, teams: 1 },
+        "shark-tank": { students: 0, teams: 0 },
+      },
+    });
+    expect(JSON.stringify(c)).not.toMatch(/Test Student|4MU00TS|9000000000|example\.com/);
+    expect((await call("count", { method: "POST" })).status).toBe(405);
+  });
+});
