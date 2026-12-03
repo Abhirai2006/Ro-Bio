@@ -59,6 +59,45 @@ export function useResults() {
   return results;
 }
 
+type Count = {
+  students: number;
+  teams: number;
+  byContest: Record<ContestSlug, { students: number; teams: number }>;
+};
+
+/**
+ * How many students and teams have registered so far, live from the server, for every event and in all.
+ * Numbers only, never anyone's details. Shows nothing until the first team registers.
+ */
+export function ParticipantCount({ className = "" }: { className?: string }) {
+  const [n, setN] = useState<Count | null>(null);
+  useEffect(() => {
+    let live = true;
+    botForgeApi<Count>("count")
+      .then((r) => live && setN(r))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!n || !n.students) return null;
+  return (
+    <p
+      className={`inline-block border-2 border-border bg-card px-3 py-2 shadow-hard ${className}`}
+      aria-live="polite"
+    >
+      <b className="font-display text-xl">{n.students} students</b> in{" "}
+      <b className="font-display text-xl">{n.teams} teams</b> have registered so far:{" "}
+      <span className="text-sm text-muted-foreground">
+        {botForgeInfo.contests
+          .map((c) => `${c.title} ${n.byContest[c.slug]?.students ?? 0}`)
+          .join(", ")}
+        .
+      </span>
+    </p>
+  );
+}
+
 /** A button to the results page, shown only once the admin publishes them. */
 export function ResultsButton() {
   const results = useResults();
