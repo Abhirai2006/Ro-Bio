@@ -423,6 +423,51 @@ export async function botForgeApi<T>(
   return data;
 }
 
+/** How many teams and students, all registered and in paid teams only. */
+export type Tally = { teams: number; students: number; paidTeams: number; paidStudents: number };
+
+/** The participant numbers for each event and for all of Bot Forge. Numbers only, never anyone's details. */
+export function participantCounts(teams: Pick<Team, "contest" | "pay" | "members">[]): {
+  total: Tally;
+  byContest: Record<ContestSlug, Tally>;
+} {
+  const blank = (): Tally => ({ teams: 0, students: 0, paidTeams: 0, paidStudents: 0 });
+  const total = blank();
+  const byContest = Object.fromEntries(CONTEST_SLUGS.map((s) => [s, blank()])) as Record<
+    ContestSlug,
+    Tally
+  >;
+  for (const t of teams) {
+    for (const tally of [total, byContest[t.contest]]) {
+      if (!tally) continue;
+      tally.teams++;
+      tally.students += t.members.length;
+      if (t.pay === "paid") {
+        tally.paidTeams++;
+        tally.paidStudents += t.members.length;
+      }
+    }
+  }
+  return { total, byContest };
+}
+
+/** The totals for the bottom of the admin's Excel file: one row per event, then all of Bot Forge. */
+export function totalsRows(teams: Team[]): string[][] {
+  const { total, byContest } = participantCounts(teams);
+  const row = (label: string, t: Tally) => [
+    label,
+    "",
+    `${t.teams} teams, ${t.paidTeams} paid`,
+    `${t.students} students, ${t.paidStudents} in paid teams`,
+  ];
+  return [
+    [],
+    ["Totals"],
+    ...botForgeInfo.contests.map((c) => row(c.title, byContest[c.slug])),
+    row("All of Bot Forge", total),
+  ];
+}
+
 /** One row per team for the admin's Excel file, with the members one per line in their cells. */
 export function teamsSheet(teams: Team[]): string[][] {
   const head = [
