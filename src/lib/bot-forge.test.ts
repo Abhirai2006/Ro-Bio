@@ -146,3 +146,31 @@ describe("Bot Forge rules and payment", () => {
     expect(rows[1]![rows[0]!.indexOf("Entry")]).toBe("Spot entry");
   });
 });
+
+describe("participant counts", () => {
+  it("adds up all students and the ones in paid teams", async () => {
+    const { participantCounts, totalsRows } = await import("./bot-forge");
+    const m = { name: "Test Student", usn: "", branch: "Computer Science & Design", sem: 1 };
+    const teams = [
+      { contest: "robo-sumo" as const, pay: "paid" as const, members: [m, m, m] },
+      { contest: "robo-sumo" as const, pay: "unpaid" as const, members: [m, m, m, m] },
+      { contest: "shark-tank" as const, pay: "paid" as const, members: [m] },
+    ];
+    const { total, byContest } = participantCounts(teams);
+    expect(total).toEqual({ teams: 3, students: 8, paidTeams: 2, paidStudents: 4 });
+    expect(byContest["robo-sumo"]).toEqual({
+      teams: 2,
+      students: 7,
+      paidTeams: 1,
+      paidStudents: 3,
+    });
+    expect(byContest["robo-race"].teams).toBe(0);
+    const rows = totalsRows(teams as never);
+    expect(rows.at(-1)).toEqual([
+      "All of Bot Forge",
+      "",
+      "3 teams, 2 paid",
+      "8 students, 4 in paid teams",
+    ]);
+  });
+});
