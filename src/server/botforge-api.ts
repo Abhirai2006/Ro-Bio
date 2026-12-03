@@ -7,6 +7,7 @@ import {
   cleanTeamCode,
   cleanUtr,
   isPayStatus,
+  participantCounts,
   paymentsOpen,
   registrationState,
   spotEntryOpen,
@@ -163,8 +164,8 @@ export async function handleBotForgeApi(
   const route = url.pathname.replace(/^\/api\/bot-forge\/?/, "");
   const admin = route.startsWith("admin/");
   const judge = route.startsWith("judge/");
-  if (!admin && !judge && route !== "register" && route !== "payment" && route !== "results")
-    return json({ error: "Not found." }, 404);
+  const open = ["register", "payment", "results", "count"];
+  if (!admin && !judge && !open.includes(route)) return json({ error: "Not found." }, 404);
   if (!env.BOTFORGE_STORE)
     return json(
       {
@@ -176,6 +177,18 @@ export async function handleBotForgeApi(
   const store = env.BOTFORGE_STORE.get(env.BOTFORGE_STORE.idFromName("bot-forge-2026"));
   if (route === "register") return handleRegister(request, store, now);
   if (route === "payment") return handlePayment(request, store, now);
+  // How many students and teams have registered, for the public counter. Numbers only, never details.
+  if (route === "count") {
+    if (request.method !== "GET") return json({ error: "Use GET." }, 405);
+    const { total, byContest } = participantCounts(await store.list());
+    return json({
+      students: total.students,
+      teams: total.teams,
+      byContest: Object.fromEntries(
+        Object.entries(byContest).map(([k, v]) => [k, { students: v.students, teams: v.teams }]),
+      ),
+    });
+  }
   if (route === "results") {
     if (request.method !== "GET") return json({ error: "Use GET." }, 405);
     if (!(await store.isPublished())) return json({ published: false });
