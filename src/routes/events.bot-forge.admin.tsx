@@ -9,7 +9,15 @@ import {
   type Saved,
 } from "@/components/site/BotForgeTeamForm";
 import type { ResultPlace } from "@/components/site/BotForge";
-import { botForgeApi, PAY_LABEL, teamsSheet, type PayStatus, type Team } from "@/lib/bot-forge";
+import {
+  botForgeApi,
+  PAY_LABEL,
+  participantCounts,
+  teamsSheet,
+  totalsRows,
+  type PayStatus,
+  type Team,
+} from "@/lib/bot-forge";
 import { xlsxFile } from "@/lib/xlsx";
 import { botForge, botForgeInfo, contestBySlug, eventDate, type ContestSlug } from "@/lib/site";
 
@@ -205,7 +213,7 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
       </div>
     );
   const all = list.teams;
-  const count = (f: (t: Team) => boolean) => all.filter(f).length;
+  const tally = participantCounts(all);
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10">
@@ -224,17 +232,39 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {botForgeInfo.contests.map((c) => (
-          <div key={c.slug} className="border-2 border-border bg-card p-4 shadow-hard">
-            <p className="font-pixel text-[10px] text-primary">{c.title.toUpperCase()}</p>
-            <p className="mt-1 text-3xl font-black">{count((t) => t.contest === c.slug)}</p>
-            <p className="text-sm">
-              teams, {count((t) => t.contest === c.slug && t.pay === "paid")} paid
-              {c.kits > 0 && `, ${list.kits[c.slug] ?? 0} of ${c.kits} kits left`}
-            </p>
-          </div>
-        ))}
+      <div className="mt-6 border-2 border-border bg-ink p-4 text-paper shadow-hard-violet">
+        <p className="font-pixel text-[10px] text-lens">PARTICIPANTS, ALL EVENTS</p>
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+          <span>
+            <span className="text-4xl font-black">{tally.total.students}</span> students
+          </span>
+          <span>
+            <span className="text-2xl font-black">{tally.total.teams}</span> teams
+          </span>
+          <span>
+            <span className="text-2xl font-black text-lilac">{tally.total.paidStudents}</span>{" "}
+            students in {tally.total.paidTeams} paid teams
+          </span>
+        </p>
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {botForgeInfo.contests.map((c) => {
+          const n = tally.byContest[c.slug];
+          return (
+            <div key={c.slug} className="border-2 border-border bg-card p-4 shadow-hard">
+              <p className="font-pixel text-[10px] text-primary">{c.title.toUpperCase()}</p>
+              <p className="mt-1 text-3xl font-black">{n.teams}</p>
+              <p className="text-sm">
+                teams, {n.paidTeams} paid
+                {c.kits > 0 && `, ${list.kits[c.slug] ?? 0} of ${c.kits} kits left`}
+              </p>
+              <p className="mt-1 text-sm font-bold">
+                {n.students} students, {n.paidStudents} in paid teams
+              </p>
+            </div>
+          );
+        })}
         <div className="border-2 border-border bg-card p-4 shadow-hard">
           <p className="font-pixel text-[10px] text-primary">REGISTRATION</p>
           <p className="mt-1 font-bold">
@@ -307,7 +337,7 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
             download(
               "bot-forge-teams.xlsx",
               xlsxFile(
-                teamsSheet(all),
+                [...teamsSheet(all), ...totalsRows(all)],
                 "Bot Forge teams",
                 [12, 12, 22, 26, 16, 34, 14, 28, 9, 11, 15, 24, 20],
               ),
