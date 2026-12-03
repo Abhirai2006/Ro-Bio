@@ -9,6 +9,7 @@ import {
   DraftNote,
   MechCorners,
   PrizeBanner,
+  ParticipantCount,
   RegisterButton,
   ResultsButton,
   Schedule,
@@ -130,6 +131,7 @@ function BotForgePage() {
                   : "Registration is closed."}{" "}
               {rupees(botForgeInfo.fee)} per team.
             </p>
+            <ParticipantCount className="mt-4" />
           </div>
           <figure className="border-2 border-border bg-card p-2 shadow-hard-violet">
             <img
