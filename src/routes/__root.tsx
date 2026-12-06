@@ -156,8 +156,9 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Pages that fill the whole screen on their own: the Robo Spark slides. No header, footer or Robo there. */
-const isBarePage = (path: string) => /^\/events\/robo-spark\/present\/?$/.test(path);
+/** Pages that fill the whole screen on their own: the Robo Spark slides and the Bot Forge stage screens. No header, footer or Robo there. */
+const isBarePage = (path: string) =>
+  /^\/events\/(robo-spark\/present|bot-forge\/screen\/[^/]+)\/?$/.test(path);
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
@@ -180,7 +181,7 @@ function RootComponent() {
       </main>
       <SiteFooter />
       {/* On the judge, certificate, sign-up and recruitment pages Robo would walk over the buttons on phones, so he sits those out. */}
-      {!/^\/(events\/robo-spark\/judge|events\/bot-forge\/(register|admin)|certificates|verify\/|admin\/|recruit\/|join)/.test(
+      {!/^\/(events\/robo-spark\/judge|events\/bot-forge\/(register|admin|screens)|certificates|verify\/|admin\/|recruit\/|join)/.test(
         path,
       ) && (
         <>
