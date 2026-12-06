@@ -2,7 +2,8 @@
 // say nothing until the admin publishes them); admin/* needs the admin passcode, BOTFORGE_ADMIN_PASSCODE;
 // judge/* (the referees' and the Shark Tank judge's pages) needs the passcode the student coordinators share,
 // BOTFORGE_JUDGE_PASSCODE, or the admin passcode. Both are secrets added in the Cloudflare dashboard
-// (Settings, Variables and Secrets), never in this public repo.
+// (Settings, Variables and Secrets), never in this public repo. The stage screens and the coordinators'
+// control page use judge/screen and judge/live/*, with the same passcode; the admin runs the prize reveal.
 import {
   cleanTeamCode,
   cleanUtr,
@@ -21,6 +22,7 @@ import {
   RACE_RUNS,
   type RunNo,
 } from "@/lib/bot-forge-results";
+import { isRevealStep, isRunNo, isScreen, isScreenMode } from "@/lib/bot-forge-stage";
 import { cleanMobile } from "@/lib/recruit";
 import { botForgeInfo, eventDate, botForge } from "@/lib/site";
 import type { BotForgeStore } from "./botforge-store";
@@ -209,14 +211,25 @@ export async function handleBotForgeApi(
       503,
     );
   const ip = request.headers.get("cf-connecting-ip") ?? "local";
+  const given = (request.headers.get(admin ? "x-admin-passcode" : "x-judge-passcode") ?? "").trim();
+  const passOk = !!given && accepted.some((p) => p && same(given, p));
+  // The stage screens read this every few seconds: one call to the store each time, to stay well inside the
+  // day's request allowance.
+  if (route === "judge/screen") {
+    if (request.method !== "GET") return json({ error: "Use GET." }, 405);
+    const r = await store.screenPoll(ip, passOk, now);
+    if (r === "limited")
+      return json({ error: "Too many wrong passcodes. Wait 10 minutes and try again." }, 429);
+    if (r === "wrong") return json({ error: "That passcode is not right." }, 401);
+    return json(r);
+  }
   if (await store.limited(ip))
     return json({ error: "Too many wrong passcodes. Wait 10 minutes and try again." }, 429);
-  const given = (request.headers.get(admin ? "x-admin-passcode" : "x-judge-passcode") ?? "").trim();
-  if (!given || !accepted.some((p) => p && same(given, p))) {
+  if (!passOk) {
     await store.hit(ip);
     return json({ error: "That passcode is not right." }, 401);
   }
-  if (judge) return handleJudge(request, store, url, route.slice("judge/".length));
+  if (judge) return handleJudge(request, store, url, route.slice("judge/".length), now);
 
   const action = route.slice("admin/".length);
   const method = request.method;
@@ -233,6 +246,7 @@ export async function handleBotForgeApi(
       spotOpen: spotEntryOpen(now),
       published: await store.isPublished(),
       podiums: await store.podiums(),
+      reveal: await store.reveal(),
     });
 
   // A team that comes to the desk on the day. It pays there, so it is saved as paid.
@@ -290,6 +304,20 @@ export async function handleBotForgeApi(
     if (typeof on !== "boolean") return json({ error: "Send published as true or false." }, 400);
     await store.setPublished(on);
     return json({ published: on });
+  }
+
+  // The prize reveal on every stage screen: an event's title, then its 2nd place, then its 1st. Names only.
+  if (action === "reveal" && method === "PUT") {
+    const b = (await readBody(request)) ?? {};
+    if (b["off"] === true) {
+      await store.setReveal(null, now);
+      return json({ reveal: null });
+    }
+    if (!isScreen(b["contest"]) || !isRevealStep(b["step"]))
+      return json({ error: "Say which event and which step: 0, 1 or 2." }, 400);
+    const r = await store.setReveal({ contest: b["contest"], step: b["step"] }, now);
+    if (r && "error" in r) return json(r, 409);
+    return json({ reveal: r });
   }
 
   if (action === "signups" && method === "PUT") {
@@ -367,6 +395,7 @@ async function handleJudge(
   store: Store,
   url: URL,
   action: string,
+  now: number,
 ): Promise<Response> {
   const method = request.method;
   const id = Number(url.searchParams.get("id"));
@@ -375,7 +404,62 @@ async function handleJudge(
   const fail = (r: object) => ("error" in r ? json(r, 409) : null);
 
   if (action === "check" && method === "GET") return json({ ok: true });
-  if (action === "day" && method === "GET") return json(await store.day());
+  // The day, with what is live and the server's clock, so the referee's stopwatch agrees with the screens.
+  if (action === "day" && method === "GET")
+    return json({ ...(await store.day()), live: await store.live(), now });
+
+  // ---- the stage screens -----------------------------------------------------------------------
+
+  if (action === "live/sumo" && method === "PUT") {
+    const b = (await readBody(request)) ?? {};
+    if (b["key"] === null) return json({ live: await store.stopSumo() });
+    if (typeof b["key"] !== "string") return json({ error: "Say which match." }, 400);
+    const r = await store.startSumo(b["key"], b["restart"] === true, now);
+    return fail(r) ?? json({ live: r });
+  }
+
+  if (action === "live/race" && method === "POST") {
+    const b = (await readBody(request)) ?? {};
+    const what = b["action"];
+    if (what !== "start" && what !== "stop" && what !== "cancel" && what !== "dnf")
+      return json({ error: "Say start, stop, cancel or dnf." }, 400);
+    if (what === "start" && (!Number.isInteger(b["team"]) || !isRunNo(b["run"])))
+      return json({ error: "Say which team and which run: 1, 2, or 3 for the tie-break." }, 400);
+    const r = await store.raceAction(
+      what,
+      now,
+      Number(b["team"]) || 0,
+      isRunNo(b["run"]) ? b["run"] : 1,
+    );
+    return fail(r) ?? json(r);
+  }
+
+  if (action === "live/shark" && method === "POST") {
+    const b = (await readBody(request)) ?? {};
+    const what = b["action"];
+    if (
+      what !== "team" &&
+      what !== "next" &&
+      what !== "pitch" &&
+      what !== "questions" &&
+      what !== "pause" &&
+      what !== "resume"
+    )
+      return json({ error: "Say team, next, pitch, questions, pause or resume." }, 400);
+    if (what === "team" && !Number.isInteger(b["team"]))
+      return json({ error: "Say which team." }, 400);
+    const r = await store.sharkAction(what, now, Number(b["team"]) || 0);
+    return fail(r) ?? json({ live: r });
+  }
+
+  if (action === "screen/mode" && method === "PUT") {
+    const b = (await readBody(request)) ?? {};
+    if (typeof b["shark3d"] === "boolean")
+      return json({ shark3d: await store.setShark3d(b["shark3d"]) });
+    if (!isScreen(b["screen"]) || !isScreenMode(b["mode"]))
+      return json({ error: "Say which screen, and auto, attract or live." }, 400);
+    return json({ modes: await store.setMode(b["screen"], b["mode"]) });
+  }
 
   if (action === "build" && method === "PUT") {
     if (badId) return json({ error: "Say which team." }, 400);
@@ -408,7 +492,7 @@ async function handleJudge(
     const w = b["winner"];
     if (w !== null && (typeof w !== "number" || !Number.isInteger(w)))
       return json({ error: "Say which team won, or null to clear it." }, 400);
-    const r = await store.setWinner(key, w);
+    const r = await store.setWinner(key, w, now);
     return fail(r) ?? json({ sumo: r });
   }
 
@@ -427,7 +511,7 @@ async function handleJudge(
     if (!dnf && ms === null) return json({ error: "Type the time in seconds, like 42.37." }, 400);
     const pen = cleanPenalties(b["pen"]);
     if (!pen) return json({ error: "Penalty counts are whole numbers from 0 to 50." }, 400);
-    const row = await store.setRun(id, run as RunNo, ms, pen);
+    const row = await store.setRun(id, run as RunNo, ms, pen, now);
     return row ? json({ run: row }) : notTeam();
   }
 
