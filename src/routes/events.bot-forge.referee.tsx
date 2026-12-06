@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DayHead,
   JudgeGate,
   NoteLine,
   TeamTag,
   dayInput,
+  type LiveDay,
   dayPlain,
   dayPrimary,
   teamsOf,
@@ -31,6 +32,15 @@ import {
   type SumoMatch,
   type TeamLite,
 } from "@/lib/bot-forge-results";
+import {
+  fmtClock,
+  fmtStopwatch,
+  raceElapsed,
+  raceRunning,
+  sumoLeft,
+  type RaceLive,
+  type SumoLive,
+} from "@/lib/bot-forge-stage";
 import { botForgeInfo, type ContestSlug } from "@/lib/site";
 
 type Tab = "build" | "sumo" | "race";
@@ -249,7 +259,7 @@ function BuildList({ d, day, slug }: { d: Day; day: DayData; slug: ContestSlug }
 
 // ---- Robo Sumo ---------------------------------------------------------------------------------
 
-function SumoTab({ d, day }: { d: Day; day: DayData }) {
+function SumoTab({ d, day }: { d: Day; day: LiveDay }) {
   const { teams, byId } = teamsOf(day, "robo-sumo");
   const rounds = sumoRounds(day.sumo);
   const started = sumoStarted(day.sumo);
@@ -275,6 +285,12 @@ function SumoTab({ d, day }: { d: Day; day: DayData }) {
         <p className="mt-1 text-sm text-muted-foreground">
           Draw it when building time is over, after the build check. Once a match has a result, it
           cannot be drawn again.
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          When both robots are set on the ring, press Start match: the{" "}
+          {fmtClock(botForgeInfo.clocks.sumoMatch * 1000)} clock runs on the big screen. No clear
+          winner at the end? Up to {botForgeInfo.clocks.sumoSuddenDeaths} sudden death restarts,
+          then the referee picks the winner.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {!day.sumo.draw ? (
@@ -326,6 +342,8 @@ function SumoTab({ d, day }: { d: Day; day: DayData }) {
                     key={m.key}
                     m={m}
                     d={d}
+                    live={day.live?.sumo ?? null}
+                    skew={day.skew}
                     byId={byId}
                     canClear={!sumoWinnerProblem(day.sumo, m.key, null)}
                   />
@@ -342,11 +360,16 @@ function SumoTab({ d, day }: { d: Day; day: DayData }) {
 function MatchCard({
   m,
   d,
+  live,
+  skew,
   byId,
   canClear,
 }: {
   m: SumoMatch;
   d: Day;
+  /** The match on the ring now, if any: shown on the big screen with its clock. */
+  live: SumoLive | null;
+  skew: number;
   byId: Map<number, TeamLite>;
   /** False once the next match is played: that result has to be cleared first. */
   canClear: boolean;
@@ -388,11 +411,68 @@ function MatchCard({
       </div>
     );
   };
+  const onRing = live?.key === m.key;
+  const restartsLeft = onRing ? botForgeInfo.clocks.sumoSuddenDeaths - live.restarts : 0;
+  const ring = (key: string | null, restart: boolean, ok: string) =>
+    void d.act(() => d.send("judge/live/sumo", "PUT", { key, restart }), ok);
+  const start = () => {
+    if (live && !onRing && live.endedAt === null) {
+      if (!window.confirm("Another match is on the ring. Start this one instead?")) return;
+    }
+    ring(m.key, false, "Match started. The clock is running on the big screen.");
+  };
   return (
-    <li className="border-2 border-border bg-card p-3 shadow-hard">
+    <li
+      className={`border-2 bg-card p-3 shadow-hard ${onRing && m.winner === null ? "border-primary" : "border-border"}`}
+    >
+      {onRing && m.winner === null && (
+        <p className="mb-2 flex flex-wrap items-center justify-between gap-2 bg-ink px-2 py-1 font-pixel text-[10px] text-paper">
+          <span>
+            ON THE RING
+            {live.restarts ? `: SUDDEN DEATH ${live.restarts}` : ""}
+          </span>
+          <span className="font-mono text-base font-bold">
+            <Ticker text={() => fmtClock(sumoLeft(live, Date.now() + skew))} />
+          </span>
+        </p>
+      )}
       {side(m.a)}
       <p className="border-y border-input py-1 text-center font-pixel text-[10px]">VS</p>
       {side(m.b)}
+      {ready && m.winner === null && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {!onRing ? (
+            <button type="button" className={dayPrimary} disabled={d.busy} onClick={start}>
+              Start match
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={dayPlain}
+                disabled={d.busy || restartsLeft <= 0}
+                title={
+                  restartsLeft <= 0 ? "No sudden death restarts left: pick the winner." : undefined
+                }
+                onClick={() => {
+                  if (window.confirm("No clear winner? Start a sudden death restart?"))
+                    ring(m.key, true, "Sudden death: the clock starts again.");
+                }}
+              >
+                Sudden death ({restartsLeft} left)
+              </button>
+              <button
+                type="button"
+                className={dayPlain}
+                disabled={d.busy}
+                onClick={() => ring(null, false, "Taken off the big screen.")}
+              >
+                Take off the screen
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {m.winner !== null && canClear && (
         <button
           type="button"
@@ -411,7 +491,7 @@ function MatchCard({
 
 // ---- Robo Race ---------------------------------------------------------------------------------
 
-function RaceTab({ d, day }: { d: Day; day: DayData }) {
+function RaceTab({ d, day }: { d: Day; day: LiveDay }) {
   const { teams, byId } = teamsOf(day, "robo-race");
   const { rows, ties } = raceBoard(
     teams.map((t) => t.id),
@@ -420,8 +500,12 @@ function RaceTab({ d, day }: { d: Day; day: DayData }) {
   );
   const [open, setOpen] = useState<number | null>(null);
   const tied = new Set(ties.flat());
+  const race = day.live?.race ?? null;
+  // A stopped run waiting for its penalties: that team's runs open with the time filled in.
+  const waiting = race && race.stoppedAt !== null && race.savedAt === null ? race : null;
   return (
     <div>
+      <Stopwatch d={d} day={day} teams={teams} race={race} />
       <p className="max-w-3xl">
         Type each run's clock time and count its penalties: the page adds them. The faster of runs 1
         and 2 counts, minus the time off for building and looks. Run 3 is only for a tie for a
@@ -446,7 +530,7 @@ function RaceTab({ d, day }: { d: Day; day: DayData }) {
           {rows.map((r) => {
             const t = byId.get(r.team)!;
             const mine = day.runs.filter((x) => x.team === r.team);
-            const isOpen = open === r.team;
+            const isOpen = open === r.team || waiting?.team === r.team;
             return (
               <li key={r.team} className="border-2 border-border bg-card p-4 shadow-hard">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -488,25 +572,30 @@ function RaceTab({ d, day }: { d: Day; day: DayData }) {
                     .filter(Boolean)
                     .join(". ")}
                 </p>
-                <button
-                  type="button"
-                  className={`${dayPlain} mt-3`}
-                  aria-expanded={isOpen}
-                  onClick={() => setOpen(isOpen ? null : r.team)}
-                >
-                  {isOpen ? "Close" : "Enter or change runs"}
-                </button>
+                {waiting?.team !== r.team && (
+                  <button
+                    type="button"
+                    className={`${dayPlain} mt-3`}
+                    aria-expanded={isOpen}
+                    onClick={() => setOpen(isOpen ? null : r.team)}
+                  >
+                    {isOpen ? "Close" : "Enter or change runs"}
+                  </button>
+                )}
                 {isOpen && (
                   <div className="mt-3 grid gap-3 md:grid-cols-3">
                     {([1, 2, 3] as RunNo[]).map((n) => {
                       const saved = mine.find((x) => x.run === n);
+                      const stopped =
+                        waiting && waiting.team === r.team && waiting.run === n ? waiting : null;
                       return (
                         <RunEditor
-                          key={`${n}-${JSON.stringify(saved ?? null)}`}
+                          key={`${n}-${JSON.stringify(saved ?? null)}-${stopped?.stoppedAt ?? ""}`}
                           d={d}
                           team={t}
                           run={n}
                           saved={saved}
+                          stopped={stopped}
                         />
                       );
                     })}
@@ -521,18 +610,157 @@ function RaceTab({ d, day }: { d: Day; day: DayData }) {
   );
 }
 
+/**
+ * The Robo Race stopwatch. Start when the robot crosses the start line and Stop when it crosses the finish: the
+ * big screen runs the same clock. The stopped time fills in that run below, to save with its penalties. Only one
+ * robot is on the track at a time.
+ */
+function Stopwatch({
+  d,
+  day,
+  teams,
+  race,
+}: {
+  d: Day;
+  day: LiveDay;
+  teams: TeamLite[];
+  race: RaceLive | null;
+}) {
+  const [team, setTeam] = useState<number | "">("");
+  const [run, setRun] = useState<RunNo>(1);
+  const pick = (id: number | "") => {
+    setTeam(id);
+    if (id === "") return;
+    const done = new Set(day.runs.filter((x) => x.team === id).map((x) => x.run));
+    setRun(!done.has(1) ? 1 : !done.has(2) ? 2 : 3);
+  };
+  const send = (action: string, ok: string, body: object = {}) =>
+    void d.act(() => d.send("judge/live/race", "POST", { action, ...body }), ok);
+  const code = (id: number) => teams.find((x) => x.id === id)?.code ?? "a removed team";
+  const running = raceRunning(race);
+  const stopped = race && race.stoppedAt !== null && race.savedAt === null;
+  return (
+    <div className="mb-6 border-2 border-border bg-card p-4 shadow-hard">
+      <p className="font-pixel text-xs text-primary">STOPWATCH: ON THE BIG SCREEN</p>
+      {race && (running || stopped) ? (
+        <>
+          <p className="mt-2 font-bold">
+            {code(race.team)}, {race.run === 3 ? "run 3 (tie-break)" : `run ${race.run}`}
+            {stopped ? ": stopped" : ": on the clock"}
+          </p>
+          <p className="mt-1 font-mono text-5xl font-black" aria-live="off">
+            <Ticker text={() => fmtStopwatch(raceElapsed(race, Date.now() + day.skew))} />
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {running && (
+              <button
+                type="button"
+                className={`${dayPrimary} px-8 py-3 text-lg`}
+                disabled={d.busy}
+                onClick={() => send("stop", "Stopped. Add the penalties below and save the run.")}
+              >
+                Stop
+              </button>
+            )}
+            <button
+              type="button"
+              className={dayPlain}
+              disabled={d.busy}
+              onClick={() => {
+                if (window.confirm("Cancel this run? Nothing is saved, as if it never started."))
+                  send("cancel", "Run cancelled. Nothing was saved.");
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={dayPlain}
+              disabled={d.busy}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `${code(race.team)} did not finish run ${race.run}? It is saved with no time.`,
+                  )
+                )
+                  send("dnf", `${code(race.team)}: run ${race.run} saved as did not finish.`);
+              }}
+            >
+              Did not finish
+            </button>
+          </div>
+          {stopped && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              The time is filled in below. Check it, add the penalties and press Save.
+            </p>
+          )}
+        </>
+      ) : (
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <label className="block">
+            <span className="text-sm font-bold">Team</span>
+            <select
+              className={dayInput}
+              value={team}
+              onChange={(e) => pick(e.target.value ? Number(e.target.value) : "")}
+            >
+              <option value="">Pick the team on the start line</option>
+              {teams.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.code} {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-sm font-bold">Run</span>
+            <select
+              className={dayInput}
+              value={run}
+              onChange={(e) => setRun(Number(e.target.value) as RunNo)}
+            >
+              <option value={1}>Run 1</option>
+              <option value={2}>Run 2</option>
+              <option value={3}>Run 3 (tie-break)</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            className={`${dayPrimary} px-8 py-3 text-lg`}
+            disabled={d.busy || team === ""}
+            onClick={() =>
+              team !== "" && send("start", `${code(team)} is on the clock.`, { team, run })
+            }
+          >
+            Start
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RunEditor({
   d,
   team,
   run,
   saved,
+  stopped = null,
 }: {
   d: Day;
   team: TeamLite;
   run: RunNo;
   saved?: RunRow | undefined;
+  /** The run just stopped on the stopwatch: its time is filled in, ready for the penalties. */
+  stopped?: RaceLive | null;
 }) {
-  const [time, setTime] = useState(saved?.ms ? String(saved.ms / 1000) : "");
+  const [time, setTime] = useState(
+    stopped
+      ? (raceElapsed(stopped, 0) / 1000).toFixed(2)
+      : saved?.ms
+        ? String(saved.ms / 1000)
+        : "",
+  );
   const [dnf, setDnf] = useState(saved ? saved.ms === null : false);
   const [pen, setPen] = useState<Penalties>(saved?.pen ?? noPenalties());
   const id = `run-${team.id}-${run}`;
@@ -544,10 +772,15 @@ function RunEditor({
       `${team.code}: run ${run} saved.`,
     );
   return (
-    <div className="border-2 border-border bg-background p-3">
+    <div className={`border-2 bg-background p-3 ${stopped ? "border-primary" : "border-border"}`}>
       <p className="font-pixel text-[10px] text-primary">
         {run === 3 ? "RUN 3: TIE-BREAK" : `RUN ${run}`}
       </p>
+      {stopped && (
+        <p className="mt-1 text-sm font-bold">
+          From the stopwatch. Check it, add the penalties, then save.
+        </p>
+      )}
       <label className="mt-2 block" htmlFor={`${id}-time`}>
         <span className="text-sm font-bold">Clock time, in seconds</span>
         <input
@@ -624,4 +857,14 @@ function RunEditor({
       </div>
     </div>
   );
+}
+
+/** Text that changes with the clock, read again 4 times a second. */
+function Ticker({ text }: { text: () => string }) {
+  const [, setN] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setN((n) => n + 1), 250);
+    return () => window.clearInterval(id);
+  }, []);
+  return <>{text()}</>;
 }
