@@ -2,12 +2,42 @@
 // Durable Object. Cloudflare creates it on the first deploy from the "migrations" entry in wrangler.jsonc.
 // Students' details live only here, never in the repo. The admin page can delete all of it after the event.
 // On the day it also keeps the build checks, the Robo Sumo bracket, the Robo Race runs and the Shark Tank
-// marks, against team ids only, and whether the results page is published.
+// marks, against team ids only, and whether the results page is published. For the stage screens it keeps
+// what is live (the match on the ring, the run on the track, the team pitching), what each screen shows and
+// the prize reveal, in the settings table.
 import { DurableObject } from "cloudflare:workers";
-import { teamCode, teamNameKey, type NewTeam, type PayStatus, type Team } from "@/lib/bot-forge";
+import {
+  participantCounts,
+  teamCode,
+  teamNameKey,
+  type NewTeam,
+  type PayStatus,
+  type Team,
+} from "@/lib/bot-forge";
+import {
+  defaultModes,
+  idleShark,
+  nextSharkTeam,
+  raceRunning,
+  revealedPlaces,
+  revealProblem,
+  sharkLeft,
+  sharkPhaseMs,
+  sumoStartProblem,
+  type Live,
+  type Modes,
+  type RaceLive,
+  type Reveal,
+  type RevealStep,
+  type ScreenMode,
+  type SharkLive,
+  type StageData,
+  type SumoLive,
+} from "@/lib/bot-forge-stage";
 import {
   buildScores,
   drawSumo,
+  noPenalties,
   podiums,
   sumoStarted,
   sumoWinnerProblem,
@@ -298,7 +328,9 @@ export class BotForgeStore extends DurableObject {
     const sql = this.ctx.storage.sql;
     for (const table of ["students", "teams", "builds", "runs", "shark"])
       sql.exec(`DELETE FROM ${table}`);
-    sql.exec("DELETE FROM settings WHERE key IN ('sumo', 'shark_ties', 'published')");
+    sql.exec(
+      "DELETE FROM settings WHERE key IN ('sumo', 'shark_ties', 'published', 'sumo_live', 'race_live', 'shark_live', 'screen_modes', 'shark3d', 'reveal')",
+    );
   }
 
   // ---- the day ---------------------------------------------------------------------------------
@@ -311,6 +343,10 @@ export class BotForgeStore extends DurableObject {
   }
 
   private save(key: string, value: unknown): void {
+    if (value === null) {
+      this.ctx.storage.sql.exec("DELETE FROM settings WHERE key = ?", key);
+      return;
+    }
     this.ctx.storage.sql.exec(
       "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
       key,
@@ -415,7 +451,7 @@ export class BotForgeStore extends DurableObject {
   }
 
   /** Records a match's winner, or clears it with null. */
-  setWinner(key: string, winner: number | null): SumoState | { error: string } {
+  setWinner(key: string, winner: number | null, now = Date.now()): SumoState | { error: string } {
     const state = this.sumo();
     if (!state.draw) return { error: "Draw the bracket first." };
     const problem = sumoWinnerProblem(state, key, winner);
@@ -425,12 +461,31 @@ export class BotForgeStore extends DurableObject {
     else winners[key] = winner;
     const next = { ...state, winners };
     this.save("sumo", next);
+    // The match on the ring ends with its result: its clock stops and the screen shows the winner.
+    const live = this.setting<SumoLive | null>("sumo_live", null);
+    if (live && live.key === key)
+      this.save("sumo_live", { ...live, endedAt: winner === null ? null : now });
     return next;
   }
 
   /** Saves one Robo Race run: its clock time (null when the robot did not finish) and its penalties. */
-  setRun(id: number, run: RunNo, ms: number | null, pen: Penalties): RunRow | null {
+  setRun(
+    id: number,
+    run: RunNo,
+    ms: number | null,
+    pen: Penalties,
+    now = Date.now(),
+  ): RunRow | null {
     if (!this.dayTeam(id, ["robo-race"])) return null;
+    // Saving the run that is on the track shows it on the screen: its time, then its penalties, then its place.
+    const live = this.setting<RaceLive | null>("race_live", null);
+    if (live && live.team === id && live.run === run && live.savedAt === null)
+      this.save("race_live", {
+        ...live,
+        stoppedAt: live.stoppedAt ?? now,
+        savedAt: now,
+        dnf: ms === null,
+      });
     this.ctx.storage.sql.exec(
       "INSERT INTO runs (team_id, run, ms, pen) VALUES (?, ?, ?, ?) ON CONFLICT (team_id, run) DO UPDATE SET ms = excluded.ms, pen = excluded.pen",
       id,
@@ -467,6 +522,193 @@ export class BotForgeStore extends DurableObject {
     next.push(...order);
     this.save("shark_ties", next);
     return next;
+  }
+
+  // ---- the stage screens -----------------------------------------------------------------------
+
+  /** What is live on each screen's event. */
+  live(): Live {
+    return {
+      sumo: this.setting<SumoLive | null>("sumo_live", null),
+      race: this.setting<RaceLive | null>("race_live", null),
+      shark: this.setting<SharkLive>("shark_live", idleShark()),
+    };
+  }
+
+  /** A Robo Sumo match goes on the ring and its clock starts, or a sudden death restart starts the clock again. */
+  startSumo(key: string, restart: boolean, now: number): Live | { error: string } {
+    const state = this.sumo();
+    const problem = sumoStartProblem(state, key);
+    if (problem) return { error: problem };
+    const cur = this.setting<SumoLive | null>("sumo_live", null);
+    if (restart) {
+      if (!cur || cur.key !== key) return { error: "Start this match first." };
+      if (cur.restarts >= botForgeInfo.clocks.sumoSuddenDeaths)
+        return {
+          error: `All ${botForgeInfo.clocks.sumoSuddenDeaths} sudden death restarts are used. The referee picks the winner.`,
+        };
+      this.save("sumo_live", { ...cur, restarts: cur.restarts + 1, startedAt: now, endedAt: null });
+    } else this.save("sumo_live", { key, startedAt: now, restarts: 0, endedAt: null });
+    return this.live();
+  }
+
+  /** Nothing is on the ring any more. */
+  stopSumo(): Live {
+    this.save("sumo_live", null);
+    return this.live();
+  }
+
+  /**
+   * The Robo Race stopwatch: start a team's run, stop it (its time goes on the referee's page to be saved with
+   * the penalties), cancel it (a false start), or mark it did not finish, which saves it straight away.
+   */
+  raceAction(
+    action: "start" | "stop" | "cancel" | "dnf",
+    now: number,
+    team = 0,
+    run: RunNo = 1,
+  ): { live: Live; ms?: number } | { error: string } {
+    const cur = this.setting<RaceLive | null>("race_live", null);
+    const code = (id: number) =>
+      this.paidTeams().find((t) => t.id === id)?.code ?? "a removed team";
+    if (action === "start") {
+      if (!this.dayTeam(team, ["robo-race"]))
+        return { error: "That team is not a paid team of this event." };
+      if (raceRunning(cur))
+        return {
+          error: `Run ${cur!.run} of ${code(cur!.team)} is on the clock. Stop or cancel it first.`,
+        };
+      if (cur && cur.savedAt === null)
+        return {
+          error: `Save or cancel the stopped run ${cur.run} of ${code(cur.team)} first.`,
+        };
+      this.save("race_live", {
+        team,
+        run,
+        startedAt: now,
+        stoppedAt: null,
+        savedAt: null,
+        dnf: false,
+      } satisfies RaceLive);
+      return { live: this.live() };
+    }
+    if (action === "cancel") {
+      this.save("race_live", null);
+      return { live: this.live() };
+    }
+    if (!cur || cur.savedAt !== null) return { error: "No run is on the track." };
+    if (action === "stop") {
+      if (cur.stoppedAt !== null) return { error: "This run is already stopped." };
+      this.save("race_live", { ...cur, stoppedAt: now });
+      return { live: this.live(), ms: now - cur.startedAt };
+    }
+    // did not finish: saved at once, with no time and no penalties
+    this.setRun(cur.team, cur.run, null, noPenalties(), now);
+    return { live: this.live() };
+  }
+
+  /** The Shark Tank clock: pick the team, start the pitch or the questions, pause and go on, next team. */
+  sharkAction(
+    action: "team" | "next" | "pitch" | "questions" | "pause" | "resume",
+    now: number,
+    team = 0,
+  ): Live | { error: string } {
+    const cur = this.setting<SharkLive>("shark_live", idleShark());
+    const fresh = (id: number | null): SharkLive => ({ ...idleShark(), team: id });
+    let next: SharkLive;
+    if (action === "team") {
+      if (!this.dayTeam(team, ["shark-tank"]))
+        return { error: "That team is not a paid Shark Tank team." };
+      next = fresh(team);
+    } else if (action === "next") {
+      const t = nextSharkTeam(this.paidTeams(), cur.team);
+      if (!t) return { error: "That was the last team. Pick a team to go again." };
+      next = fresh(t.id);
+    } else if (action === "pitch" || action === "questions") {
+      if (cur.team === null) return { error: "Pick the team that is pitching first." };
+      next = { team: cur.team, phase: action, endsAt: now + sharkPhaseMs(action), left: null };
+    } else if (action === "pause") {
+      if (cur.endsAt === null) return { error: "The clock is not running." };
+      next = { ...cur, endsAt: null, left: sharkLeft(cur, now) };
+    } else {
+      if (cur.endsAt !== null || cur.phase === "ready" || !cur.left)
+        return { error: "There is nothing to go on with." };
+      next = { ...cur, endsAt: now + cur.left, left: null };
+    }
+    this.save("shark_live", next);
+    return this.live();
+  }
+
+  modes(): Modes {
+    return { ...defaultModes(), ...this.setting<Partial<Modes>>("screen_modes", {}) };
+  }
+
+  setMode(screen: ContestSlug, mode: ScreenMode): Modes {
+    this.save("screen_modes", { ...this.modes(), [screen]: mode });
+    return this.modes();
+  }
+
+  /** The 3D shark on the Shark Tank screen: on unless a coordinator turns it off. */
+  setShark3d(on: boolean): boolean {
+    this.save("shark3d", on);
+    return on;
+  }
+
+  reveal(): Reveal | null {
+    return this.setting<Reveal | null>("reveal", null);
+  }
+
+  /** The admin moves the prize reveal on every screen to an event's step, or ends it with null. */
+  setReveal(
+    to: { contest: ContestSlug; step: RevealStep } | null,
+    now: number,
+  ): Reveal | null | { error: string } {
+    if (!to) {
+      this.save("reveal", null);
+      return null;
+    }
+    const problem = revealProblem(
+      this.podiums().find((p) => p.contest === to.contest),
+      to.step,
+    );
+    if (problem) return { error: problem };
+    const r: Reveal = { contest: to.contest, step: to.step, at: now };
+    this.save("reveal", r);
+    return r;
+  }
+
+  /** Everything a stage screen shows, in one piece. No Shark Tank marks, no contact details, no USNs. */
+  stage(now: number): StageData {
+    const d = this.day();
+    const r = this.reveal();
+    const podium = r ? this.podiums().find((p) => p.contest === r.contest) : undefined;
+    const { total } = participantCounts(this.list());
+    return {
+      now,
+      teams: d.teams,
+      builds: d.builds,
+      sumo: d.sumo,
+      runs: d.runs,
+      live: this.live(),
+      modes: this.modes(),
+      shark3d: this.setting<boolean>("shark3d", true),
+      reveal: r ? { ...r, places: revealedPlaces(podium?.places ?? [], r.step) } : null,
+      published: this.isPublished(),
+      count: { students: total.paidStudents, teams: total.paidTeams },
+    };
+  }
+
+  /**
+   * One call for each read a screen makes, so the screens cost one request each time they look: the passcode
+   * was checked by the Worker (`ok`), and wrong ones count towards the limit as on the other pages.
+   */
+  screenPoll(ip: string, ok: boolean, now: number): StageData | "limited" | "wrong" {
+    if (this.limited(ip)) return "limited";
+    if (!ok) {
+      this.hit(ip);
+      return "wrong";
+    }
+    return this.stage(now);
   }
 
   isPublished(): boolean {
