@@ -18,6 +18,7 @@ import {
   type PayStatus,
   type Team,
 } from "@/lib/bot-forge";
+import type { Reveal } from "@/lib/bot-forge-stage";
 import { xlsxFile } from "@/lib/xlsx";
 import { botForge, botForgeInfo, contestBySlug, eventDate, type ContestSlug } from "@/lib/site";
 
@@ -62,6 +63,8 @@ type List = {
   spotOpen: boolean;
   published: boolean;
   podiums: { contest: ContestSlug; places: ResultPlace[]; unsettled: boolean }[];
+  /** The prize reveal on the stage screens, while it runs. */
+  reveal?: Reveal | null;
 };
 
 function AdminPage() {
@@ -291,6 +294,8 @@ function Admin({ pass, onOut }: { pass: string; onOut: () => void }) {
       </div>
 
       <ResultsBox list={list} busy={busy} act={act} call={call} />
+
+      <RevealBox list={list} busy={busy} act={act} call={call} />
 
       <SpotEntry
         list={list}
@@ -634,6 +639,96 @@ function ResultsBox({
             )}
           </li>
         ))}
+      </ul>
+    </div>
+  );
+}
+
+const STEPS = ["Title", "2nd place", "1st place"] as const;
+
+/**
+ * The prize reveal on all three stage screens at prize distribution, one event at a time: the event's title, then
+ * 2nd place, then a drumroll and 1st place. Team names and members' names only. It does not publish the results.
+ */
+function RevealBox({
+  list,
+  busy,
+  act,
+  call,
+}: {
+  list: List;
+  busy: boolean;
+  act: (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+  call: Call;
+}) {
+  const r = list.reveal ?? null;
+  const send = (body: object, ok: string) =>
+    void act(() => call("admin/reveal", { method: "PUT", body: JSON.stringify(body) }), ok);
+  return (
+    <div className="mt-6 border-2 border-border bg-card p-4 shadow-hard">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-pixel text-[10px] text-primary">PRIZE REVEAL ON THE STAGE SCREENS</p>
+          <p className="mt-1 font-bold">
+            {r
+              ? `On every screen now: ${contestBySlug(r.contest)?.title}, ${STEPS[r.step].toLowerCase()}.`
+              : "Off. The screens show what they normally do."}
+          </p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            At prize distribution, go one event at a time: Title, then 2nd place, then 1st place
+            (with a drumroll). All three screens follow together. It shows team names and members'
+            names only, and does not publish the results page.
+          </p>
+        </div>
+        {r && (
+          <button
+            type="button"
+            className={plain}
+            disabled={busy}
+            onClick={() => send({ off: true }, "Reveal ended. The screens are back to normal.")}
+          >
+            End the reveal
+          </button>
+        )}
+      </div>
+      <ul className="mt-4 grid gap-3 md:grid-cols-3">
+        {list.podiums.map((p) => {
+          const title = contestBySlug(p.contest)?.title ?? p.contest;
+          const has = (n: number) => p.places.some((x) => x.place === n);
+          return (
+            <li key={p.contest} className="border-2 border-border bg-background p-3">
+              <p className="font-bold">{title}</p>
+              {p.unsettled && (
+                <p className="mt-1 text-sm font-bold text-destructive">
+                  Settle the tie for a prize first.
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {STEPS.map((label, step) => {
+                  const on = r?.contest === p.contest && r.step === step;
+                  const ready = !p.unsettled && (step === 0 || has(step === 1 ? 2 : 1));
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-pressed={on}
+                      className={on ? primary : plain}
+                      disabled={busy || !ready}
+                      onClick={() =>
+                        send(
+                          { contest: p.contest, step },
+                          `${title}: ${label.toLowerCase()} on every screen.`,
+                        )
+                      }
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
