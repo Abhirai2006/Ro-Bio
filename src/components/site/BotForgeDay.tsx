@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { botForgeApi } from "@/lib/bot-forge";
 import type { DayData, TeamLite } from "@/lib/bot-forge-results";
+import type { Live } from "@/lib/bot-forge-stage";
 import type { ContestSlug } from "@/lib/site";
 
 export const dayInput =
@@ -14,14 +15,15 @@ export const dayPlain =
   "border-2 border-border bg-card px-3 py-1.5 text-sm font-bold disabled:opacity-60";
 
 const KEY = "robio-botforge-judge";
-const readPass = () => {
+/** The referees' passcode as saved in this tab, shared by the referee, judge, screen and control pages. */
+export const readPass = () => {
   try {
     return sessionStorage.getItem(KEY) ?? "";
   } catch {
     return "";
   }
 };
-const savePass = (p: string) => {
+export const savePass = (p: string) => {
   try {
     if (p) sessionStorage.setItem(KEY, p);
     else sessionStorage.removeItem(KEY);
@@ -105,9 +107,15 @@ export function JudgeGate({
 
 export type Note = { kind: "ok" | "err"; text: string } | null;
 
+/**
+ * The day as the referees' pages read it: what is on the ring and the track now, and how far this phone's clock
+ * is from the server's (`skew`), so the referee's stopwatch agrees with the big screen.
+ */
+export type LiveDay = DayData & { live?: Live; now?: number; skew: number };
+
 /** The day's data, the call to change it, and a note to show after each change. */
 export function useDay(pass: string, lock: () => void) {
-  const [day, setDay] = useState<DayData | null>(null);
+  const [day, setDay] = useState<LiveDay | null>(null);
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
   const call = useCallback(
@@ -116,7 +124,8 @@ export function useDay(pass: string, lock: () => void) {
   );
   const load = useCallback(async () => {
     try {
-      setDay(await call<DayData>("judge/day"));
+      const d = await call<Omit<LiveDay, "skew">>("judge/day");
+      setDay({ ...d, skew: d.now ? d.now - Date.now() : 0 });
     } catch (err) {
       const m = (err as Error).message;
       if (/passcode/i.test(m)) lock();
