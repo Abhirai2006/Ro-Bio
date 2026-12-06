@@ -63,7 +63,10 @@ export const SHARK_MARKS = [
 ] as const;
 export type SharkKey = (typeof SHARK_MARKS)[number]["key"];
 
-const { build } = botForgeInfo;
+const { build, clocks } = botForgeInfo;
+/** Seconds as words: 120 is "2 minutes", 90 is "90 seconds". */
+const mins = (secs: number) =>
+  secs % 60 ? `${secs} seconds` : `${secs / 60} minute${secs === 60 ? "" : "s"}`;
 const pointsLine = (unit: string) =>
   `The first ${build.points.length} teams done get ${build.points.slice(0, -1).join(", ")} and ${build.points.at(-1)} ${unit}.`;
 
@@ -140,8 +143,8 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
         title: "The match",
         points: [
           "One robot against one, starting from opposite sides of the ring on the referee's signal.",
-          "A match lasts up to 2 minutes. The first robot to push the other one out wins.",
-          "If neither robot is out when time runs out, up to 2 sudden death restarts are played. If there is still no result, the referee picks the winner on control and dominance.",
+          `A match lasts up to ${mins(clocks.sumoMatch)}. The first robot to push the other one out wins.`,
+          `If neither robot is out when time runs out, up to ${clocks.sumoSuddenDeaths} sudden death restarts are played. If there is still no result, the referee picks the winner on control and dominance.`,
           "Once your robot is in the ring, nobody touches it unless the referee says so.",
           "If one robot stops working, the other one wins the match. If both stop, both teams get 2 minutes to fix them. If neither can fight after that, both teams are out.",
         ],
@@ -204,7 +207,7 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
         "Pick any problem you care about and pitch your solution, as if to investors: what the problem is, who it hurts, what you would make, and why it would work.",
         "Make your PPT at home before the day. Bring it on a pen drive, with a PDF copy in case.",
         "Come at 2 pm, when the evaluation starts. There is no build time for Shark Tank.",
-        "Each team gets 5 minutes to pitch, then 2 minutes of questions from the judge. Time is kept strictly.",
+        `Each team gets ${mins(clocks.sharkPitch)} to pitch, then ${mins(clocks.sharkQuestions)} of questions from the judge. Time is kept strictly.`,
       ],
     },
     {
