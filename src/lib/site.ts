@@ -256,19 +256,46 @@ export const botForgeInfo = {
       code: "SHARK",
     },
   ] as Contest[],
-  /** The day, in order. */
+  /**
+   * The day, in order. `at` is the clock time on the day (24 hour, India time) for the countdown on the stage
+   * screens, and `short` is what the countdown calls it. An item with no fixed time has neither.
+   */
   schedule: [
-    { time: "11:00 am", what: "Inauguration and the Bot Forge banner drop" },
+    {
+      time: "11:00 am",
+      at: "11:00",
+      short: "Inauguration",
+      what: "Inauguration and the Bot Forge banner drop",
+    },
     {
       time: "After the inauguration",
       what: "Robo Sumo and Robo Race teams build their robots at the venue",
     },
     {
       time: "2:00 pm",
+      at: "14:00",
+      short: "The events begin",
       what: "Robo Sumo, Robo Race and Shark Tank begin. Shark Tank teams arrive now",
     },
-    { time: "5:30 pm", what: "Prize distribution, and the day ends" },
-  ],
+    {
+      time: "5:30 pm",
+      at: "17:30",
+      short: "Prize distribution",
+      what: "Prize distribution, and the day ends",
+    },
+  ] as { time: string; what: string; at?: string; short?: string }[],
+  /**
+   * Clocks on the day, in seconds: a Robo Sumo match, each sudden death restart when a match runs out of time
+   * (and how many restarts there can be), and the Shark Tank pitch and questions. The rules and the stage
+   * screens both read these.
+   */
+  clocks: {
+    sumoMatch: 120,
+    sumoSuddenDeath: 120,
+    sumoSuddenDeaths: 2,
+    sharkPitch: 300,
+    sharkQuestions: 120,
+  },
   /** The Shark Tank judge, as he agreed to be introduced. No contact details on the site. */
   judge: {
     name: "Dr. Mohammed Nadeem M",
