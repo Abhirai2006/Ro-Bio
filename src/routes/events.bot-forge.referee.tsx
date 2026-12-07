@@ -12,11 +12,12 @@ import {
   teamsOf,
   useDay,
 } from "@/components/site/BotForgeDay";
-import { RACE_PENALTIES } from "@/lib/bot-forge";
+import { penaltyCost, RACE_PENALTIES } from "@/lib/bot-forge";
 import {
   bracketSize,
   buildScores,
   noPenalties,
+  RACE_RUNS,
   raceBoard,
   roundName,
   runMs,
@@ -507,9 +508,10 @@ function RaceTab({ d, day }: { d: Day; day: LiveDay }) {
     <div>
       <Stopwatch d={d} day={day} teams={teams} race={race} />
       <p className="max-w-3xl">
-        Type each run's clock time and count its penalties: the page adds them. The faster of runs 1
-        and 2 counts, minus the time off for building and looks. Run 3 is only for a tie for a
-        prize.
+        Each team gets 1 run, with no second chance. Type its clock time and count its penalties:
+        the page adds them, then takes off the time for building and looks. Count every cone: the
+        page adds 5 s for each 2. Failing the Dual-Line Challenge or skipping an obstacle adds no
+        time, but count it so the big screen shows it. Run 3 is only for a tie for a prize.
       </p>
       {ties.length > 0 && (
         <p
@@ -551,7 +553,7 @@ function RaceTab({ d, day }: { d: Day; day: LiveDay }) {
                     </span>
                     {r.best !== null && (
                       <span className="text-muted-foreground">
-                        best run {secs(r.best)}, minus {secs(r.off)} off
+                        run {secs(r.best)}, minus {secs(r.off)} off
                       </span>
                     )}
                     {r.tieBreak !== null && (
@@ -562,13 +564,12 @@ function RaceTab({ d, day }: { d: Day; day: LiveDay }) {
                   </div>
                 </div>
                 <p className="mt-2 text-sm">
-                  {([1, 2, 3] as RunNo[])
-                    .map((n) => {
-                      const run = mine.find((x) => x.run === n);
-                      if (!run) return n === 3 ? "" : `Run ${n}: not run`;
-                      const total = runMs(run);
-                      return `Run ${n === 3 ? "3 (tie-break)" : n}: ${total === null ? "did not finish" : secs(total)}`;
-                    })
+                  {RACE_RUNS.map((n) => {
+                    const run = mine.find((x) => x.run === n);
+                    if (!run) return n === 3 ? "" : "Run: not run yet";
+                    const total = runMs(run);
+                    return `${n === 3 ? "Tie-break run" : "Run"}: ${total === null ? "did not finish" : secs(total)}`;
+                  })
                     .filter(Boolean)
                     .join(". ")}
                 </p>
@@ -583,8 +584,15 @@ function RaceTab({ d, day }: { d: Day; day: LiveDay }) {
                   </button>
                 )}
                 {isOpen && (
-                  <div className="mt-3 grid gap-3 md:grid-cols-3">
-                    {([1, 2, 3] as RunNo[]).map((n) => {
+                  <div className="mt-3 grid gap-3 md:grid-cols-2">
+                    {RACE_RUNS.filter(
+                      // the tie-break run only for a team in a tie for a prize, or one that already has it
+                      (n) =>
+                        n === 1 ||
+                        tied.has(r.team) ||
+                        mine.some((x) => x.run === 3) ||
+                        (waiting?.team === r.team && waiting.run === 3),
+                    ).map((n) => {
                       const saved = mine.find((x) => x.run === n);
                       const stopped =
                         waiting && waiting.team === r.team && waiting.run === n ? waiting : null;
@@ -632,7 +640,7 @@ function Stopwatch({
     setTeam(id);
     if (id === "") return;
     const done = new Set(day.runs.filter((x) => x.team === id).map((x) => x.run));
-    setRun(!done.has(1) ? 1 : !done.has(2) ? 2 : 3);
+    setRun(!done.has(1) ? 1 : 3);
   };
   const send = (action: string, ok: string, body: object = {}) =>
     void d.act(() => d.send("judge/live/race", "POST", { action, ...body }), ok);
@@ -645,7 +653,7 @@ function Stopwatch({
       {race && (running || stopped) ? (
         <>
           <p className="mt-2 font-bold">
-            {code(race.team)}, {race.run === 3 ? "run 3 (tie-break)" : `run ${race.run}`}
+            {code(race.team)}, {race.run === 3 ? "tie-break run" : "run"}
             {stopped ? ": stopped" : ": on the clock"}
           </p>
           <p className="mt-1 font-mono text-5xl font-black" aria-live="off">
@@ -680,10 +688,10 @@ function Stopwatch({
               onClick={() => {
                 if (
                   window.confirm(
-                    `${code(race.team)} did not finish run ${race.run}? It is saved with no time.`,
+                    `${code(race.team)} did not finish ${race.run === 3 ? "the tie-break run" : "the run"}? It is saved with no time.`,
                   )
                 )
-                  send("dnf", `${code(race.team)}: run ${race.run} saved as did not finish.`);
+                  send("dnf", `${code(race.team)}: saved as did not finish.`);
               }}
             >
               Did not finish
@@ -719,9 +727,8 @@ function Stopwatch({
               value={run}
               onChange={(e) => setRun(Number(e.target.value) as RunNo)}
             >
-              <option value={1}>Run 1</option>
-              <option value={2}>Run 2</option>
-              <option value={3}>Run 3 (tie-break)</option>
+              <option value={1}>The run</option>
+              <option value={3}>Tie-break run</option>
             </select>
           </label>
           <button
@@ -769,12 +776,12 @@ function RunEditor({
   const save = () =>
     void d.act(
       () => d.send(`judge/run?id=${team.id}`, "PUT", { run, time, dnf, pen }),
-      `${team.code}: run ${run} saved.`,
+      `${team.code}: ${run === 3 ? "tie-break run" : "run"} saved.`,
     );
   return (
     <div className={`border-2 bg-background p-3 ${stopped ? "border-primary" : "border-border"}`}>
       <p className="font-pixel text-[10px] text-primary">
-        {run === 3 ? "RUN 3: TIE-BREAK" : `RUN ${run}`}
+        {run === 3 ? "TIE-BREAK RUN (ONLY FOR A TIE)" : "THE RUN"}
       </p>
       {stopped && (
         <p className="mt-1 text-sm font-bold">
@@ -805,11 +812,11 @@ function RunEditor({
       <fieldset className="mt-3 space-y-2" disabled={dnf}>
         <legend className="text-sm font-bold">Penalties</legend>
         {RACE_PENALTIES.map((p) => {
-          const what = p.what.split(".")[0];
+          const what = p.short;
           return (
             <div key={p.key} className="flex items-center justify-between gap-2 text-sm">
               <span>
-                <b>+{p.secs} s</b> {what}
+                <b>{penaltyCost(p)}</b> {what}
               </span>
               <span className="flex shrink-0 items-center gap-1">
                 <button
@@ -836,7 +843,7 @@ function RunEditor({
       </fieldset>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={dayPrimary} disabled={d.busy} onClick={save}>
-          Save run {run}
+          {run === 3 ? "Save the tie-break run" : "Save the run"}
         </button>
         {saved && (
           <button
@@ -844,10 +851,15 @@ function RunEditor({
             className={dayPlain}
             disabled={d.busy}
             onClick={() => {
-              if (!window.confirm(`Delete run ${run} of ${team.code}?`)) return;
+              if (
+                !window.confirm(
+                  `Delete the ${run === 3 ? "tie-break run" : "run"} of ${team.code}?`,
+                )
+              )
+                return;
               void d.act(
                 () => d.send(`judge/run?id=${team.id}&run=${run}`, "DELETE"),
-                `${team.code}: run ${run} deleted.`,
+                `${team.code}: ${run === 3 ? "tie-break run" : "run"} deleted.`,
               );
             }}
           >
