@@ -378,16 +378,18 @@ describe("Bot Forge on the day", () => {
     const [a, b] = await paidTeams(call, "robo-race", 2);
     const run = (id: number, body: Record<string, unknown>) =>
       call(`judge/run?id=${id}`, { method: "PUT", body, judge: JUDGE });
-    expect((await run(a!, { run: 1, time: "41.5", pen: { wheel: 1 } })).status).toBe(200);
-    expect((await run(a!, { run: 2, dnf: true, pen: {} })).status).toBe(200);
+    expect((await run(a!, { run: 1, time: "41.5", pen: { wheel: 1, cone: 3 } })).status).toBe(200);
+    expect((await run(a!, { run: 3, dnf: true, pen: {} })).status).toBe(200);
+    // each team gets one run: there is no run 2
+    expect((await run(b!, { run: 2, time: "40", pen: {} })).status).toBe(400);
     expect((await run(b!, { run: 1, time: "abc", pen: {} })).status).toBe(400);
     expect((await run(b!, { run: 4, time: "40", pen: {} })).status).toBe(400);
     expect((await run(b!, { run: 1, time: "46.5", pen: {} })).status).toBe(200);
     const day = (await call("judge/day", { judge: JUDGE })).data;
     const runs = day["runs"] as { team: number; run: number; ms: number | null }[];
     expect(runs.find((r) => r.team === a && r.run === 1)!.ms).toBe(41500);
-    expect(runs.find((r) => r.team === a && r.run === 2)!.ms).toBeNull();
-    expect((await call(`judge/run?id=${a}&run=2`, { method: "DELETE", judge: JUDGE })).status).toBe(
+    expect(runs.find((r) => r.team === a && r.run === 3)!.ms).toBeNull();
+    expect((await call(`judge/run?id=${a}&run=3`, { method: "DELETE", judge: JUDGE })).status).toBe(
       200,
     );
     // A Shark Tank team has no runs.
