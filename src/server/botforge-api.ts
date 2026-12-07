@@ -424,7 +424,7 @@ async function handleJudge(
     if (what !== "start" && what !== "stop" && what !== "cancel" && what !== "dnf")
       return json({ error: "Say start, stop, cancel or dnf." }, 400);
     if (what === "start" && (!Number.isInteger(b["team"]) || !isRunNo(b["run"])))
-      return json({ error: "Say which team and which run: 1, 2, or 3 for the tie-break." }, 400);
+      return json({ error: "Say which team and which run: 1, or 3 for the tie-break run." }, 400);
     const r = await store.raceAction(
       what,
       now,
@@ -501,7 +501,7 @@ async function handleJudge(
     const b = method === "PUT" ? ((await readBody(request)) ?? {}) : {};
     const run = Number(method === "PUT" ? b["run"] : url.searchParams.get("run"));
     if (!(RACE_RUNS as readonly number[]).includes(run))
-      return json({ error: "Say which run: 1, 2, or 3 for the tie-break." }, 400);
+      return json({ error: "Say which run: 1, or 3 for the tie-break run." }, 400);
     if (method === "DELETE") {
       await store.clearRun(id, run as RunNo);
       return json({ ok: true });
