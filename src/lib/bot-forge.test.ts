@@ -118,6 +118,25 @@ describe("Bot Forge rules and payment", () => {
     expect(text("robo-race")).toContain("3, 2 and 1 seconds off");
     expect(generalRules().join(" ")).not.toMatch(/may change these rules/);
   });
+  it("gives Robo Race one run, the cone and Dual-Line rules, and every obstacle covered", () => {
+    const race = contestRules("robo-race");
+    const text = race.flatMap((s) => s.points).join(" ");
+    expect(text).toContain("Each team gets 1 run.");
+    expect(text).toContain("There is no second chance.");
+    expect(text).not.toMatch(/2 runs|faster run/);
+    expect(text).toContain("Your robot must cover every obstacle on the track.");
+    expect(text).toContain(
+      "The Dual-Line Challenge is a stretch of the track marked by two lines.",
+    );
+    const pens = race.find((s) => s.title === "Penalties, added to your time")!.points;
+    expect(pens).toContain("3 seconds each time: one wheel goes off the track.");
+    expect(pens.join(" ")).toContain("5 seconds: every 2 cones the robot touches or knocks over.");
+    const back = race.find((s) => s.title === "Going back, with the clock running")!.points;
+    expect(back.join(" ")).toMatch(
+      /fails the Dual-Line Challenge\. It goes back to the checkpoint/,
+    );
+    expect(back.join(" ")).toMatch(/skips an obstacle\. It goes back and does that obstacle/);
+  });
   it("builds a UPI link with the fee and the team number in the note", () => {
     const link = upiLink("SUMO-07");
     expect(link.startsWith("upi://pay?")).toBe(true);
