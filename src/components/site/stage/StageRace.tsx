@@ -2,7 +2,7 @@
 // server's start time. When the run is saved, its time shows, the penalties drop in one by one, the time off
 // comes off, and the team slides into its place on the live leaderboard, the top two in gold and silver.
 import { useCallback } from "react";
-import { RACE_PENALTIES } from "@/lib/bot-forge";
+import { penaltySecs, RACE_PENALTIES } from "@/lib/bot-forge";
 import { runMs, secs, type RaceRow, type TeamLite } from "@/lib/bot-forge-results";
 import {
   fmtStopwatch,
@@ -54,27 +54,11 @@ export function StageRace({ d, t, now }: { d: StageData; t: number; now: () => n
   // each penalty lands with a thud, and the team's place with a whoosh
   const at = (ms: number) => (r?.savedAt != null ? r.savedAt + ms : null);
   const shown = (ms: number) => since >= ms;
+  // one thud for each penalty line as it lands
+  const landed = r && !dnf ? pens.filter((_, i) => shown(STEP.first + i * STEP.each)).length : 0;
   useCue(
-    r && !dnf && pens.length > 0 && shown(STEP.first) ? `p0-${r.savedAt}` : null,
-    at(STEP.first),
-    t,
-    "thud",
-  );
-  useCue(
-    r && !dnf && pens.length > 1 && shown(STEP.first + STEP.each) ? `p1-${r.savedAt}` : null,
-    at(STEP.first + STEP.each),
-    t,
-    "thud",
-  );
-  useCue(
-    r && !dnf && pens.length > 2 && shown(STEP.first + 2 * STEP.each) ? `p2-${r.savedAt}` : null,
-    at(STEP.first + 2 * STEP.each),
-    t,
-    "thud",
-  );
-  useCue(
-    r && !dnf && pens.length > 3 && shown(STEP.first + 3 * STEP.each) ? `p3-${r.savedAt}` : null,
-    at(STEP.first + 3 * STEP.each),
+    landed > 0 ? `p${landed - 1}-${r?.savedAt}` : null,
+    at(STEP.first + (landed - 1) * STEP.each),
     t,
     "thud",
   );
@@ -96,11 +80,11 @@ export function StageRace({ d, t, now }: { d: StageData; t: number; now: () => n
         <div className="stg-head-mid">
           <Label>{r ? "ON TRACK NOW" : "NEXT RUN SOON"}</Label>
           <p className="stg-head-big">
-            {r ? (tieBreak ? "TIE-BREAK RUN" : `RUN ${r.run}`) : "ROBO RACE"}
+            {r ? (tieBreak ? "TIE-BREAK RUN" : "ONE RUN, NO SECOND CHANCE") : "ROBO RACE"}
           </p>
         </div>
         <div className="stg-clock-chip stg-clock-idle">
-          <Label>FASTER OF RUNS 1 AND 2</Label>
+          <Label>THE RUN, WITH PENALTIES</Label>
           <span className="stg-clock-chip-time" style={{ fontSize: u(4.2) }}>
             MINUS TIME OFF
           </span>
@@ -147,9 +131,11 @@ export function StageRace({ d, t, now }: { d: StageData; t: number; now: () => n
                 {pens.map((p, i) =>
                   shown(STEP.first + i * STEP.each) ? (
                     <li key={p.key} className="stg-count-pen">
-                      <b>+{p.secs * (saved?.pen[p.key] ?? 0)} s</b>
+                      <b>
+                        {p.secs === 0 ? "BACK" : `+${penaltySecs(p, saved?.pen[p.key] ?? 0)} s`}
+                      </b>
                       <span>
-                        {p.what.split(".")[0]}
+                        {p.short}
                         {(saved?.pen[p.key] ?? 0) > 1 ? ` (x${saved?.pen[p.key]})` : ""}
                       </span>
                     </li>
@@ -167,13 +153,6 @@ export function StageRace({ d, t, now }: { d: StageData; t: number; now: () => n
                     <b>{secs(result)}</b>
                   </li>
                 )}
-                {shown(boardAt) &&
-                  !tieBreak &&
-                  mine?.final != null &&
-                  result !== null &&
-                  mine.final < result && (
-                    <li className="stg-count-note">Their faster run counts: {secs(mine.final)}</li>
-                  )}
               </>
             )}
           </ol>
