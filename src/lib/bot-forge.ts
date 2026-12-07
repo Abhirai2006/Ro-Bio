@@ -26,17 +26,61 @@ export const TEAM_NAME_MAX = 40;
 
 export type RuleSection = { title: string; points: string[] };
 
-/** Robo Race time penalties, in seconds, added to a run's time. The referee page counts them. */
+/**
+ * What the Robo Race referee counts in a run. Every `per` of a kind adds `secs` seconds to the run's time, so two
+ * cones touched add 5 seconds and one cone adds nothing. A kind with 0 seconds costs no added time: the robot goes
+ * back and tries again while the clock keeps running. The referee page and the stage screen use the same list.
+ */
 export const RACE_PENALTIES = [
-  { key: "wheel", secs: 5, what: "one wheel goes off the track" },
+  {
+    key: "wheel",
+    secs: 3,
+    per: 1,
+    short: "One wheel off the track",
+    what: "one wheel goes off the track",
+  },
   {
     key: "track",
     secs: 20,
+    per: 1,
+    short: "Whole robot off the track",
     what: "the whole robot leaves the track. It restarts from the last checkpoint, and the clock keeps running",
   },
-  { key: "touch", secs: 30, what: "anyone touches the robot without the referee's say" },
-  { key: "skip", secs: 30, what: "the robot skips an obstacle" },
+  {
+    key: "cone",
+    secs: 5,
+    per: 2,
+    short: "Cones touched or knocked over",
+    what: "every 2 cones the robot touches or knocks over. One cone on its own adds nothing",
+  },
+  {
+    key: "touch",
+    secs: 30,
+    per: 1,
+    short: "Robot touched without the referee's say",
+    what: "anyone touches the robot without the referee's say",
+  },
+  {
+    key: "dual",
+    secs: 0,
+    per: 1,
+    short: "Failed the Dual-Line Challenge",
+    what: "the robot fails the Dual-Line Challenge. It goes back to the checkpoint before it and tries again, and the clock keeps running",
+  },
+  {
+    key: "skip",
+    secs: 0,
+    per: 1,
+    short: "Skipped an obstacle",
+    what: "the robot skips an obstacle. It goes back and does that obstacle, and the clock keeps running",
+  },
 ] as const;
+export type RacePenalty = (typeof RACE_PENALTIES)[number];
+/** The seconds that `n` of one kind add to a run: 3 cones add 5 seconds, 4 add 10. */
+export const penaltySecs = (p: RacePenalty, n: number) => Math.floor(n / p.per) * p.secs;
+/** What one kind costs, short, for the referee's buttons: "+3 s", "+5 s per 2", or "goes back". */
+export const penaltyCost = (p: RacePenalty) =>
+  p.secs === 0 ? "goes back" : `+${p.secs} s${p.per > 1 ? ` per ${p.per}` : ""}`;
 export type PenaltyKey = (typeof RACE_PENALTIES)[number]["key"];
 
 /** Shark Tank marks, out of 100. The judge's page uses the same list. */
@@ -169,20 +213,31 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
         points: [
           "One track with a start line, a finish line, sharp turns, obstacles and some uneven patches. You see it on the day.",
           "Checkpoints are marked along the track.",
+          "The Dual-Line Challenge is a stretch of the track marked by two lines. Your robot must stay between them: it fails the challenge if any wheel crosses either line.",
+          "Your robot must cover every obstacle on the track.",
         ],
       },
       {
         title: "The run",
         points: [
           "Paid teams run one at a time, against the clock. The clock starts when your robot leaves the start line and stops when it fully crosses the finish line.",
-          "Each team gets 2 runs. The faster one counts.",
+          "Each team gets 1 run.",
+          "There is no second chance. Once your robot leaves the start line, the clock does not stop and the run is not restarted, whatever happens.",
           "Up to 2 members control and handle the robot. The rest of the team waits outside the track area.",
-          "A robot that does not move for 3 minutes is out of that run, and that run does not count.",
+          "A robot that does not move for 3 minutes is out, and gets no time.",
         ],
       },
       {
         title: "Penalties, added to your time",
-        points: RACE_PENALTIES.map((p) => `${p.secs} seconds: ${p.what}.`),
+        points: RACE_PENALTIES.filter((p) => p.secs > 0).map(
+          (p) => `${p.secs} seconds${p.per > 1 ? "" : " each time"}: ${p.what}.`,
+        ),
+      },
+      {
+        title: "Going back, with the clock running",
+        points: RACE_PENALTIES.filter((p) => p.secs === 0).map(
+          (p) => `${p.what.charAt(0).toUpperCase()}${p.what.slice(1)}.`,
+        ),
       },
       {
         title: "Time off for building and looks",
@@ -194,8 +249,8 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
       {
         title: "Winning",
         points: [
-          "Your time is your faster run, with its penalties, minus your time off. The fastest time wins.",
-          "If two teams tie for a prize, they run once more, and the faster of that run goes ahead.",
+          "Your time is your run, with its penalties, minus your time off. The fastest time wins.",
+          "If two teams tie for a prize, they run once more, and the faster of that tie-break run goes ahead.",
           ...fair,
         ],
       },
