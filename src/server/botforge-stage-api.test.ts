@@ -238,14 +238,14 @@ describe("Robo Race on the stage", () => {
     await call("judge/live/race", {
       method: "POST",
       judge: JUDGE,
-      body: { action: "start", team: a, run: 2 },
+      body: { action: "start", team: a, run: 3 },
     });
     await call("judge/live/race", { method: "POST", judge: JUDGE, body: { action: "cancel" } });
     expect((await screen()).live.race).toBeNull();
     await call("judge/live/race", {
       method: "POST",
       judge: JUDGE,
-      body: { action: "start", team: a, run: 2 },
+      body: { action: "start", team: a, run: 3 },
     });
     await call("judge/live/race", {
       method: "POST",
@@ -255,7 +255,7 @@ describe("Robo Race on the stage", () => {
     });
     const d = await screen(T + 9000);
     expect(d.live.race).toMatchObject({ dnf: true, savedAt: T + 9000 });
-    expect(d.runs[0]).toMatchObject({ team: a, run: 2, ms: null });
+    expect(d.runs[0]).toMatchObject({ team: a, run: 3, ms: null });
   });
 
   it("only starts a paid Robo Race team", async () => {
@@ -267,6 +267,14 @@ describe("Robo Race on the stage", () => {
       body: { action: "start", team: s, run: 1 },
     });
     expect(r.status).toBe(409);
+    // each team gets one run: run 2 is refused
+    const [c] = paid("robo-race", 1);
+    const two = await call("judge/live/race", {
+      method: "POST",
+      judge: JUDGE,
+      body: { action: "start", team: c, run: 2 },
+    });
+    expect(two.status).toBe(400);
   });
 });
 
