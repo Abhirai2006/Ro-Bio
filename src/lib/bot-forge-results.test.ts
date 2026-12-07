@@ -141,17 +141,22 @@ describe("Robo Sumo bracket", () => {
 describe("Robo Race times", () => {
   const pen = (p: Partial<ReturnType<typeof noPenalties>> = {}) => ({ ...noPenalties(), ...p });
   it("adds the penalties from the rules", () => {
-    expect(runMs({ ms: 40000, pen: pen({ wheel: 1, track: 1, touch: 1, skip: 1 }) })).toBe(
-      40000 + 5000 + 20000 + 30000 + 30000,
+    expect(runMs({ ms: 40000, pen: pen({ wheel: 1, track: 1, touch: 1 }) })).toBe(
+      40000 + 3000 + 20000 + 30000,
     );
+    // 5 s for every 2 cones: 1 cone adds nothing, 3 cones add 5 s, 4 add 10 s
+    expect(runMs({ ms: 40000, pen: pen({ cone: 1 }) })).toBe(40000);
+    expect(runMs({ ms: 40000, pen: pen({ cone: 3 }) })).toBe(45000);
+    expect(runMs({ ms: 40000, pen: pen({ cone: 4 }) })).toBe(50000);
+    // failing the Dual-Line Challenge or skipping an obstacle sends the robot back, with no added time
+    expect(runMs({ ms: 40000, pen: pen({ dual: 2, skip: 1 }) })).toBe(40000);
     expect(runMs({ ms: null, pen: pen() })).toBeNull();
   });
-  it("takes the faster run, then the time off for building and looks", () => {
+  it("takes the one run with its penalties, then the time off for building and looks", () => {
     const { rows } = raceBoard(
       [1, 2, 3],
       [
-        { team: 1, run: 1, ms: 50000, pen: pen() },
-        { team: 1, run: 2, ms: 45000, pen: pen({ wheel: 2 }) },
+        { team: 1, run: 1, ms: 44000, pen: pen({ wheel: 2 }) },
         { team: 2, run: 1, ms: 52000, pen: pen() },
         { team: 3, run: 1, ms: null, pen: pen() },
       ],
@@ -161,7 +166,7 @@ describe("Robo Race times", () => {
       ],
     );
     // Team 2: 52 s, first done (3 s off) and 5 look marks (5 s off) = 44 s.
-    // Team 1: best is 50 s (the 45 s run has 10 s of penalties), second done (2 s off) = 48 s.
+    // Team 1: 44 s and 2 wheels off (6 s) = 50 s, second done (2 s off) = 48 s.
     expect(rows.map((r) => [r.team, r.final, r.place])).toEqual([
       [2, 44000, 1],
       [1, 48000, 2],
