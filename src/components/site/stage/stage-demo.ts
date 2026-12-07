@@ -47,7 +47,7 @@ const EARLIER: RunRow[] = [
   { team: 13, run: 1, ms: 38420, pen: noPenalties() },
   { team: 14, run: 1, ms: 44910, pen: { ...noPenalties(), wheel: 1 } },
   { team: 15, run: 1, ms: 52300, pen: noPenalties() },
-  { team: 16, run: 1, ms: 41870, pen: { ...noPenalties(), wheel: 2 } },
+  { team: 16, run: 1, ms: 41870, pen: { ...noPenalties(), wheel: 2, cone: 2 } },
   { team: 17, run: 1, ms: null, pen: noPenalties() },
 ];
 
@@ -120,7 +120,7 @@ export function demoData(slug: ContestSlug, base: number, t: number): StageData 
       team: 11,
       run: 1,
       ms: 14800,
-      pen: { ...noPenalties(), wheel: 1, skip: 1 },
+      pen: { ...noPenalties(), wheel: 1, cone: 3, dual: 1 },
     };
     const runB: RunRow = { team: 12, run: 1, ms: 31240, pen: noPenalties() };
     if (s >= 22)
