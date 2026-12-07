@@ -1,7 +1,13 @@
 // Bot Forge on the day: the build check, the Robo Sumo bracket, the Robo Race times and the Shark Tank marks.
 // Pure functions, shared by the referee pages, the judge's page, the admin page and the server, so they always
 // agree. The numbers (build points, look marks, penalties, Shark Tank marks) come from site.ts and bot-forge.ts.
-import { RACE_PENALTIES, SHARK_MARKS, type PenaltyKey, type SharkKey } from "@/lib/bot-forge";
+import {
+  penaltySecs,
+  RACE_PENALTIES,
+  SHARK_MARKS,
+  type PenaltyKey,
+  type SharkKey,
+} from "@/lib/bot-forge";
 import { botForgeInfo, type ContestSlug } from "@/lib/site";
 
 const { build } = botForgeInfo;
@@ -179,8 +185,11 @@ export const sumoStarted = (state: SumoState) =>
 
 // ---- Robo Race ---------------------------------------------------------------------------------
 
-/** Run 1 and 2 count; run 3 is the tie-break run. */
-export const RACE_RUNS = [1, 2, 3] as const;
+/**
+ * Each team gets one run, run 1, and it counts. Run 3 is the tie-break run. (Teams used to get 2 runs; the number 3
+ * stays for the tie-break so the saved data keeps one meaning.)
+ */
+export const RACE_RUNS = [1, 3] as const;
 export type RunNo = (typeof RACE_RUNS)[number];
 export type Penalties = Record<PenaltyKey, number>;
 /** One run: the clock time in milliseconds, or null when the robot did not finish, and the penalties. */
@@ -192,12 +201,14 @@ export const noPenalties = (): Penalties =>
 /** A run's time with its penalties, in milliseconds, or null when it did not finish. */
 export function runMs(r: Pick<RunRow, "ms" | "pen">): number | null {
   if (r.ms === null) return null;
-  return r.ms + RACE_PENALTIES.reduce((sum, p) => sum + (r.pen[p.key] ?? 0) * p.secs * 1000, 0);
+  return (
+    r.ms + RACE_PENALTIES.reduce((sum, p) => sum + penaltySecs(p, r.pen[p.key] ?? 0) * 1000, 0)
+  );
 }
 
 export type RaceRow = {
   team: number;
-  /** The faster of runs 1 and 2, with penalties. Null when neither is in or neither finished. */
+  /** The team's run, with penalties. Null when it is not in or did not finish. */
   best: number | null;
   /** Time off for building and looks. */
   off: number;
@@ -219,7 +230,7 @@ export function raceBoard(
   const rows = teamIds.map((team): RaceRow => {
     const mine = runs.filter((r) => r.team === team);
     const times = mine
-      .filter((r) => r.run !== 3)
+      .filter((r) => r.run === 1)
       .map(runMs)
       .filter((t): t is number => t !== null);
     const best = times.length ? Math.min(...times) : null;
