@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bracketSize,
   buildScores,
+  cleanCount,
   cleanPenalties,
   cleanSeconds,
   cleanSharkMarks,
@@ -45,7 +46,7 @@ const marks = (problem: number, feasibility: number, impact: number, pitch: numb
 });
 
 describe("build check", () => {
-  it("gives 3, 2 and 1 build points to the first three teams done, plus look marks", () => {
+  it("gives 5, 2 and 1 build points to the first three teams done, plus look marks", () => {
     const s = buildScores(
       [1, 2, 3, 4, 5],
       [
@@ -56,11 +57,27 @@ describe("build check", () => {
         { team: 4, doneAt: null, look: 3 },
       ],
     );
-    expect(s.get(3)).toMatchObject({ order: 1, points: 3, look: 4, score: 7 });
+    expect(s.get(3)).toMatchObject({ order: 1, points: 5, look: 4, score: 9 });
     expect(s.get(1)).toMatchObject({ order: 2, points: 2, score: 7 });
     expect(s.get(5)).toMatchObject({ order: 3, points: 1, look: 0, score: 1 });
     expect(s.get(2)).toMatchObject({ order: 4, points: 0, score: 2 });
     expect(s.get(4)).toMatchObject({ order: null, points: 0, look: 3, score: 3 });
+  });
+  it("takes a build point off for each wrong wire and adds one for each fixed code mistake", () => {
+    const s = buildScores(
+      [1, 2],
+      [
+        { team: 1, doneAt: 1, look: 3, wiring: 2, fixes: 1 },
+        { team: 2, doneAt: null, look: null, wiring: 1, fixes: null },
+      ],
+    );
+    // 5 build points + 3 look marks - 2 wrong wires + 1 fixed mistake
+    expect(s.get(1)).toMatchObject({ wiring: 2, fixes: 1, score: 7 });
+    expect(s.get(2)).toMatchObject({ wiring: 1, fixes: 0, score: -1 });
+  });
+  it("only takes whole counts from 0 to 20", () => {
+    expect([0, 3, 20, "4"].map(cleanCount)).toEqual([0, 3, 20, 4]);
+    expect([-1, 21, 1.5, "x", null].map(cleanCount)).toEqual([null, null, null, null, null]);
   });
 });
 
@@ -165,13 +182,23 @@ describe("Robo Race times", () => {
         { team: 1, doneAt: 2, look: 0 },
       ],
     );
-    // Team 2: 52 s, first done (3 s off) and 5 look marks (5 s off) = 44 s.
+    // Team 2: 52 s, first done (5 s off) and 5 look marks (5 s off) = 42 s.
     // Team 1: 44 s and 2 wheels off (6 s) = 50 s, second done (2 s off) = 48 s.
     expect(rows.map((r) => [r.team, r.final, r.place])).toEqual([
-      [2, 44000, 1],
+      [2, 42000, 1],
       [1, 48000, 2],
       [3, null, null],
     ]);
+  });
+  it("adds 2 s per code error, 10 s per wrong wire, and takes 10 s off per fixed code mistake", () => {
+    expect(runMs({ ms: 40000, pen: pen({ code: 3 }) })).toBe(46000);
+    const { rows } = raceBoard(
+      [1],
+      [{ team: 1, run: 1, ms: 60000, pen: pen({ code: 1 }) }],
+      [{ team: 1, doneAt: null, look: 0, wiring: 2, fixes: 1 }],
+    );
+    // 60 s + 2 s code error + 20 s for 2 wrong wires - 10 s for 1 fixed mistake = 72 s
+    expect(rows[0]).toMatchObject({ best: 62000, added: 20000, off: 10000, final: 72000 });
   });
   it("flags a tie for a prize until the tie-break run settles it", () => {
     const runs = [
