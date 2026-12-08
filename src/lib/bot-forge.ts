@@ -61,6 +61,13 @@ export const RACE_PENALTIES = [
     what: "anyone touches the robot without the referee's say",
   },
   {
+    key: "code",
+    secs: 2,
+    per: 1,
+    short: "Code error",
+    what: "the robot's code goes wrong during the run (it stops, freezes or does the wrong thing) and the team has to fix or restart it. The clock keeps running",
+  },
+  {
     key: "dual",
     secs: 0,
     per: 1,
@@ -135,6 +142,8 @@ const buildingSection = (what: string): RuleSection => ({
     `Every robot is checked for weight and voltage before its first ${what}. A robot that fails can be fixed and checked again.`,
     `When your robot is finished and passes the check, a coordinator marks your team done building. ${pointsLine("build points")}`,
     `The coordinators also give every robot look marks out of ${build.lookMax}, for how good it looks.`,
+    "At the check, the coordinators look at your wiring. Every wrong wire they find counts against your team.",
+    "If your own code has mistakes, the coordinators will not tell you. Find and fix one before your first match or run, and show a coordinator, and it counts for your team. The coordinators never put mistakes in your code.",
     `A team that is not done building when the events start at 2 pm can still take part, with no build points and 0 look marks.`,
   ],
 });
@@ -177,7 +186,7 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
         title: "The bracket",
         points: [
           "Matches run as a knockout bracket of paid teams: the winner goes through and the loser is out.",
-          "Your build score is your build points plus your look marks.",
+          `Your build score is your build points plus your look marks. Every wrong wire takes ${build.wiringSumoPoints} build point off, and every code mistake you found and fixed adds ${build.fixSumoPoints}.`,
           "Unless the number of teams is 2, 4, 8, 16 and so on, some teams get a bye: they skip round 1 and go straight to round 2. The byes go to the best build scores. If two teams have the same build score, the one that finished building first goes ahead.",
           "Every other pairing is drawn at random.",
           "The winner of the final comes first. The other finalist comes second.",
@@ -240,16 +249,21 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
         ),
       },
       {
-        title: "Time off for building and looks",
+        title: "Time off for building, looks and fixed code",
         points: [
           `Build points come off your time as seconds. ${pointsLine("seconds off")}`,
           `Every look mark takes ${build.raceSecondsPerLookMark} more second${build.raceSecondsPerLookMark === 1 ? "" : "s"} off.`,
+          `Every code mistake you found and fixed before your run takes ${build.fixRaceSecs} seconds off.`,
         ],
+      },
+      {
+        title: "Time added for wrong wiring",
+        points: [`Every wrong wire found at the build check adds ${build.wiringRaceSecs} seconds.`],
       },
       {
         title: "Winning",
         points: [
-          "Your time is your run, with its penalties, minus your time off. The fastest time wins.",
+          "Your time is your run, with its penalties and any time added, minus your time off. The fastest time wins.",
           "If two teams tie for a prize, they run once more, and the faster of that tie-break run goes ahead.",
           ...fair,
         ],
