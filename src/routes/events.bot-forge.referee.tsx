@@ -16,6 +16,7 @@ import { penaltyCost, RACE_PENALTIES } from "@/lib/bot-forge";
 import {
   bracketSize,
   buildScores,
+  COUNT_MAX,
   noPenalties,
   RACE_RUNS,
   raceBoard,
@@ -147,6 +148,13 @@ function BuildTab({ d, day }: { d: Day; day: DayData }) {
         check. The first {build.points.length} teams done in each event get{" "}
         {build.points.join(", ")} build points. Give every robot look marks out of {build.lookMax}.
       </p>
+      <p className="max-w-3xl">
+        At the check, also count any <b>wrong wires</b>, and any <b>code mistakes</b> the team found
+        and fixed in its own code before its run. Robo Race: each wrong wire adds{" "}
+        {build.wiringRaceSecs} s and each fixed mistake takes {build.fixRaceSecs} s off. Robo Sumo:
+        each wrong wire is {build.wiringSumoPoints} build point off and each fixed mistake is{" "}
+        {build.fixSumoPoints} build point more. Never tell a team where a mistake is.
+      </p>
       {(["robo-sumo", "robo-race"] as ContestSlug[]).map((slug) => (
         <BuildList key={slug} d={d} day={day} slug={slug} />
       ))}
@@ -182,9 +190,11 @@ function BuildList({ d, day, slug }: { d: Day; day: DayData; slug: ContestSlug }
               <li key={t.id} className="border-2 border-border bg-card p-4 shadow-hard">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <TeamTag t={t} />
-                  <span className="border-2 border-border bg-secondary px-2 py-0.5 text-sm font-bold">
-                    Build score {s.score}
-                  </span>
+                  {slug === "robo-sumo" && (
+                    <span className="border-2 border-border bg-secondary px-2 py-0.5 text-sm font-bold">
+                      Build score {s.score}
+                    </span>
+                  )}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                   {s.order === null ? (
@@ -249,12 +259,101 @@ function BuildList({ d, day, slug }: { d: Day; day: DayData; slug: ContestSlug }
                     ))}
                   </div>
                 </fieldset>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <CountField
+                    d={d}
+                    t={t}
+                    field="wiring"
+                    label="Wrong wires"
+                    value={s.wiring}
+                    effect={
+                      slug === "robo-race"
+                        ? `+${botForgeInfo.build.wiringRaceSecs} s each`
+                        : `${botForgeInfo.build.wiringSumoPoints} build point off each`
+                    }
+                  />
+                  <CountField
+                    d={d}
+                    t={t}
+                    field="fixes"
+                    label="Code mistakes found and fixed"
+                    value={s.fixes}
+                    effect={
+                      slug === "robo-race"
+                        ? `${botForgeInfo.build.fixRaceSecs} s off each`
+                        : `+${botForgeInfo.build.fixSumoPoints} build point each`
+                    }
+                  />
+                </div>
+                {slug === "robo-race" && (
+                  <p className="mt-3 text-sm font-bold">
+                    Time off{" "}
+                    {s.points +
+                      s.look * botForgeInfo.build.raceSecondsPerLookMark +
+                      s.fixes * botForgeInfo.build.fixRaceSecs}{" "}
+                    s, time added {s.wiring * botForgeInfo.build.wiringRaceSecs} s
+                  </p>
+                )}
               </li>
             );
           })}
         </ul>
       )}
     </div>
+  );
+}
+
+/** A count the coordinators keep at the build check, with buttons to take one off or add one. */
+function CountField({
+  d,
+  t,
+  field,
+  label,
+  value,
+  effect,
+}: {
+  d: Day;
+  t: TeamLite;
+  field: "wiring" | "fixes";
+  label: string;
+  value: number;
+  effect: string;
+}) {
+  const set = (n: number) =>
+    void d.act(
+      () => d.send(`judge/build?id=${t.id}`, "PUT", { [field]: n }),
+      `${t.code}: ${label.toLowerCase()} ${n}.`,
+    );
+  return (
+    <fieldset>
+      <legend className="text-sm font-bold">
+        {label}: {value}
+      </legend>
+      <p className="text-xs text-muted-foreground">{effect}</p>
+      <div className="mt-1 flex items-center gap-1.5">
+        <button
+          type="button"
+          aria-label={`One less: ${label.toLowerCase()} for ${t.code}`}
+          disabled={d.busy || value <= 0}
+          className="h-10 w-10 border-2 border-border bg-background font-bold"
+          onClick={() => set(value - 1)}
+        >
+          &minus;
+        </button>
+        <span className="w-8 text-center text-lg font-black" aria-hidden="true">
+          {value}
+        </span>
+        <button
+          type="button"
+          aria-label={`One more: ${label.toLowerCase()} for ${t.code}`}
+          disabled={d.busy || value >= COUNT_MAX}
+          className="h-10 w-10 border-2 border-border bg-background font-bold"
+          onClick={() => set(value + 1)}
+        >
+          +
+        </button>
+      </div>
+    </fieldset>
   );
 }
 
@@ -509,9 +608,10 @@ function RaceTab({ d, day }: { d: Day; day: LiveDay }) {
       <Stopwatch d={d} day={day} teams={teams} race={race} />
       <p className="max-w-3xl">
         Each team gets 1 run, with no second chance. Type its clock time and count its penalties:
-        the page adds them, then takes off the time for building and looks. Count every cone: the
-        page adds 5 s for each 2. Failing the Dual-Line Challenge or skipping an obstacle adds no
-        time, but count it so the big screen shows it. Run 3 is only for a tie for a prize.
+        the page adds them, adds the time for wrong wiring, then takes off the time for building,
+        looks and fixed code. Count every code error: 2 s each. Count every cone: the page adds 5 s
+        for each 2. Failing the Dual-Line Challenge or skipping an obstacle adds no time, but count
+        it so the big screen shows it. Run 3 is only for a tie for a prize.
       </p>
       {ties.length > 0 && (
         <p
@@ -553,7 +653,9 @@ function RaceTab({ d, day }: { d: Day; day: LiveDay }) {
                     </span>
                     {r.best !== null && (
                       <span className="text-muted-foreground">
-                        run {secs(r.best)}, minus {secs(r.off)} off
+                        run {secs(r.best)}
+                        {r.added > 0 ? `, plus ${secs(r.added)} for wiring` : ""}, minus{" "}
+                        {secs(r.off)} off
                       </span>
                     )}
                     {r.tieBreak !== null && (
