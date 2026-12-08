@@ -249,10 +249,10 @@ export function contestRules(slug: ContestSlug): RuleSection[] {
         ),
       },
       {
-        title: "Time off for building, looks and fixed code",
+        title: "Time off for building and fixed code",
         points: [
           `Build points come off your time as seconds. ${pointsLine("seconds off")}`,
-          `Every look mark takes ${build.raceSecondsPerLookMark} more second${build.raceSecondsPerLookMark === 1 ? "" : "s"} off.`,
+          "Look marks are given and noted, but they do not change your time.",
           `Every code mistake you found and fixed before your run takes ${build.fixRaceSecs} seconds off.`,
         ],
       },
