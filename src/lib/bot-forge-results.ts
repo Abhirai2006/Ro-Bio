@@ -236,7 +236,7 @@ export type RaceRow = {
   team: number;
   /** The team's run, with penalties. Null when it is not in or did not finish. */
   best: number | null;
-  /** Time off for building, looks and fixed code mistakes. */
+  /** Time off for building and fixed code mistakes. Look marks do not change the time. */
   off: number;
   /** Time added for wrong wires. */
   added: number;
@@ -263,8 +263,7 @@ export function raceBoard(
       .filter((t): t is number => t !== null);
     const best = times.length ? Math.min(...times) : null;
     const s = scores.get(team)!;
-    const off =
-      (s.points + s.look * build.raceSecondsPerLookMark + s.fixes * build.fixRaceSecs) * 1000;
+    const off = (s.points + s.fixes * build.fixRaceSecs) * 1000;
     const added = Math.round(s.wiring * build.wiringRaceSecs * 1000);
     const tb = mine.find((r) => r.run === 3);
     return {
