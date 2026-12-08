@@ -128,7 +128,7 @@ export const botForgeInfo = {
     points: [5, 2, 1],
     lookMax: 5,
     raceSecondsPerLookMark: 1,
-    wiringRaceSecs: 10,
+    wiringRaceSecs: 0.5,
     wiringSumoPoints: 1,
     fixRaceSecs: 10,
     fixSumoPoints: 1,
