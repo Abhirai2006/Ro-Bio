@@ -136,6 +136,15 @@ export class BotForgeStore extends DurableObject {
       sql.exec(
         "CREATE TABLE IF NOT EXISTS builds (team_id INTEGER PRIMARY KEY, done_at INTEGER, look INTEGER)",
       );
+      // Added for wrong wires and fixed code mistakes. Checks saved before have none.
+      const buildsDef =
+        sql
+          .exec<{
+            sql: string;
+          }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'builds'")
+          .toArray()[0]?.sql ?? "";
+      if (!/\bwiring\b/.test(buildsDef)) sql.exec("ALTER TABLE builds ADD COLUMN wiring INTEGER");
+      if (!/\bfixes\b/.test(buildsDef)) sql.exec("ALTER TABLE builds ADD COLUMN fixes INTEGER");
       sql.exec(
         "CREATE TABLE IF NOT EXISTS runs (team_id INTEGER NOT NULL, run INTEGER NOT NULL, ms INTEGER, pen TEXT NOT NULL, PRIMARY KEY (team_id, run))",
       );
@@ -374,9 +383,17 @@ export class BotForgeStore extends DurableObject {
           team_id: number;
           done_at: number | null;
           look: number | null;
+          wiring: number | null;
+          fixes: number | null;
         }>("SELECT * FROM builds")
         .toArray()
-        .map((r) => ({ team: r.team_id, doneAt: r.done_at, look: r.look })),
+        .map((r) => ({
+          team: r.team_id,
+          doneAt: r.done_at,
+          look: r.look,
+          wiring: r.wiring,
+          fixes: r.fixes,
+        })),
       sumo: this.sumo(),
       runs: sql
         .exec<{ team_id: number; run: number; ms: number | null; pen: string }>(
@@ -406,15 +423,28 @@ export class BotForgeStore extends DurableObject {
     return this.paidTeams().find((t) => t.id === id && contests.includes(t.contest)) ?? null;
   }
 
-  /** Marks a Robo Sumo or Robo Race team done building (or not), and sets its look marks. */
-  setBuild(id: number, change: { done?: boolean; look?: number | null }): BuildRow | null {
+  /**
+   * Marks a Robo Sumo or Robo Race team done building (or not), and sets its look marks and its counts of wrong
+   * wires and fixed code mistakes.
+   */
+  setBuild(
+    id: number,
+    change: {
+      done?: boolean;
+      look?: number | null;
+      wiring?: number | null;
+      fixes?: number | null;
+    },
+  ): BuildRow | null {
     if (!this.dayTeam(id, ["robo-sumo", "robo-race"])) return null;
     const sql = this.ctx.storage.sql;
     const old = sql
       .exec<{
         done_at: number | null;
         look: number | null;
-      }>("SELECT done_at, look FROM builds WHERE team_id = ?", id)
+        wiring: number | null;
+        fixes: number | null;
+      }>("SELECT done_at, look, wiring, fixes FROM builds WHERE team_id = ?", id)
       .toArray()[0];
     const doneAt =
       change.done === undefined
@@ -423,13 +453,17 @@ export class BotForgeStore extends DurableObject {
           ? (old?.done_at ?? Date.now())
           : null;
     const look = change.look === undefined ? (old?.look ?? null) : change.look;
+    const wiring = change.wiring === undefined ? (old?.wiring ?? null) : change.wiring;
+    const fixes = change.fixes === undefined ? (old?.fixes ?? null) : change.fixes;
     sql.exec(
-      "INSERT INTO builds (team_id, done_at, look) VALUES (?, ?, ?) ON CONFLICT (team_id) DO UPDATE SET done_at = excluded.done_at, look = excluded.look",
+      "INSERT INTO builds (team_id, done_at, look, wiring, fixes) VALUES (?, ?, ?, ?, ?) ON CONFLICT (team_id) DO UPDATE SET done_at = excluded.done_at, look = excluded.look, wiring = excluded.wiring, fixes = excluded.fixes",
       id,
       doneAt,
       look,
+      wiring,
+      fixes,
     );
-    return { team: id, doneAt, look };
+    return { team: id, doneAt, look, wiring, fixes };
   }
 
   /** Draws the Robo Sumo bracket from the paid teams. Drawing again is refused once a match has a result. */
