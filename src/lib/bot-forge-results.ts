@@ -17,15 +17,28 @@ export type TeamLite = { id: number; code: string; name: string; contest: Contes
 
 // ---- the build check ---------------------------------------------------------------------------
 
-/** One team's build check: when it was marked done building, and its look marks. */
-export type BuildRow = { team: number; doneAt: number | null; look: number | null };
+/**
+ * One team's build check: when it was marked done building, its look marks, and how many wrong wires and fixed
+ * code mistakes the coordinators counted (missing or null counts as 0).
+ */
+export type BuildRow = {
+  team: number;
+  doneAt: number | null;
+  look: number | null;
+  wiring?: number | null;
+  fixes?: number | null;
+};
 
 export type BuildScore = {
   /** 1 for the first team done building, or null while it is not done. */
   order: number | null;
   points: number;
   look: number;
-  /** Build points plus look marks. */
+  /** Wrong wires found at the check. */
+  wiring: number;
+  /** Mistakes the team found and fixed in its own code. */
+  fixes: number;
+  /** Robo Sumo's build score: build points plus look marks, minus wrong wires, plus fixed mistakes. */
   score: number;
   doneAt: number | null;
 };
@@ -42,18 +55,31 @@ export function buildScores(teamIds: number[], rows: BuildRow[]): Map<number, Bu
       const i = done.indexOf(id);
       const points = i >= 0 ? (build.points[i] ?? 0) : 0;
       const look = cleanLook(r?.look) ?? 0;
+      const wiring = cleanCount(r?.wiring) ?? 0;
+      const fixes = cleanCount(r?.fixes) ?? 0;
       return [
         id,
         {
           order: i >= 0 ? i + 1 : null,
           points,
           look,
-          score: points + look,
+          wiring,
+          fixes,
+          score: points + look - wiring * build.wiringSumoPoints + fixes * build.fixSumoPoints,
           doneAt: r?.doneAt ?? null,
         },
       ];
     }),
   );
+}
+
+/** The most wrong wires or fixed mistakes one team can have counted. */
+export const COUNT_MAX = 20;
+
+/** A count of wrong wires or fixed mistakes: a whole number from 0 to COUNT_MAX, or null when it is not one. */
+export function cleanCount(v: unknown): number | null {
+  const n = typeof v === "string" && v.trim() ? Number(v) : v;
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= COUNT_MAX ? n : null;
 }
 
 /** Look marks as given: a whole number from 0 to the most, or null when it is not one. */
@@ -210,9 +236,11 @@ export type RaceRow = {
   team: number;
   /** The team's run, with penalties. Null when it is not in or did not finish. */
   best: number | null;
-  /** Time off for building and looks. */
+  /** Time off for building, looks and fixed code mistakes. */
   off: number;
-  /** The time that counts: best minus time off. */
+  /** Time added for wrong wires. */
+  added: number;
+  /** The time that counts: best plus time added, minus time off. */
   final: number | null;
   /** The tie-break run, with penalties. */
   tieBreak: number | null;
@@ -235,13 +263,16 @@ export function raceBoard(
       .filter((t): t is number => t !== null);
     const best = times.length ? Math.min(...times) : null;
     const s = scores.get(team)!;
-    const off = (s.points + s.look * build.raceSecondsPerLookMark) * 1000;
+    const off =
+      (s.points + s.look * build.raceSecondsPerLookMark + s.fixes * build.fixRaceSecs) * 1000;
+    const added = s.wiring * build.wiringRaceSecs * 1000;
     const tb = mine.find((r) => r.run === 3);
     return {
       team,
       best,
       off,
-      final: best === null ? null : Math.max(0, best - off),
+      added,
+      final: best === null ? null : Math.max(0, best + added - off),
       tieBreak: tb ? runMs(tb) : null,
       place: null,
     };
