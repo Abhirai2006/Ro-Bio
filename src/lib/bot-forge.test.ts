@@ -116,6 +116,10 @@ describe("Bot Forge rules and payment", () => {
     }
     expect(text("robo-sumo")).toMatch(/byes go to the best build scores/);
     expect(text("robo-race")).toContain("5, 2 and 1 seconds off");
+    expect(text("robo-race")).toContain(
+      "Look marks are given and noted, but they do not change your time.",
+    );
+    expect(text("robo-race")).not.toContain("Every look mark takes");
     expect(text("robo-race")).toContain("2 seconds each time: the robot's code goes wrong");
     expect(text("robo-race")).toContain(
       "Every wrong wire found at the build check adds 0.5 seconds.",
