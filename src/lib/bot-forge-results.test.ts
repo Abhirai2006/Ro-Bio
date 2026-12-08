@@ -169,7 +169,7 @@ describe("Robo Race times", () => {
     expect(runMs({ ms: 40000, pen: pen({ dual: 2, skip: 1 }) })).toBe(40000);
     expect(runMs({ ms: null, pen: pen() })).toBeNull();
   });
-  it("takes the one run with its penalties, then the time off for building and looks", () => {
+  it("takes the one run with its penalties, then the time off for building, and look marks change nothing", () => {
     const { rows } = raceBoard(
       [1, 2, 3],
       [
@@ -182,10 +182,10 @@ describe("Robo Race times", () => {
         { team: 1, doneAt: 2, look: 0 },
       ],
     );
-    // Team 2: 52 s, first done (5 s off) and 5 look marks (5 s off) = 42 s.
+    // Team 2: 52 s, first done (5 s off) = 47 s. Its 5 look marks take nothing off.
     // Team 1: 44 s and 2 wheels off (6 s) = 50 s, second done (2 s off) = 48 s.
     expect(rows.map((r) => [r.team, r.final, r.place])).toEqual([
-      [2, 42000, 1],
+      [2, 47000, 1],
       [1, 48000, 2],
       [3, null, null],
     ]);
