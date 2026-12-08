@@ -287,11 +287,8 @@ function BuildList({ d, day, slug }: { d: Day; day: DayData; slug: ContestSlug }
                 </div>
                 {slug === "robo-race" && (
                   <p className="mt-3 text-sm font-bold">
-                    Time off{" "}
-                    {s.points +
-                      s.look * botForgeInfo.build.raceSecondsPerLookMark +
-                      s.fixes * botForgeInfo.build.fixRaceSecs}{" "}
-                    s, time added {s.wiring * botForgeInfo.build.wiringRaceSecs} s
+                    Time off {s.points + s.fixes * botForgeInfo.build.fixRaceSecs} s, time added{" "}
+                    {s.wiring * botForgeInfo.build.wiringRaceSecs} s
                   </p>
                 )}
               </li>
@@ -608,10 +605,10 @@ function RaceTab({ d, day }: { d: Day; day: LiveDay }) {
       <Stopwatch d={d} day={day} teams={teams} race={race} />
       <p className="max-w-3xl">
         Each team gets 1 run, with no second chance. Type its clock time and count its penalties:
-        the page adds them, adds the time for wrong wiring, then takes off the time for building,
-        looks and fixed code. Count every code error: 2 s each. Count every cone: the page adds 5 s
-        for each 2. Failing the Dual-Line Challenge or skipping an obstacle adds no time, but count
-        it so the big screen shows it. Run 3 is only for a tie for a prize.
+        the page adds them, adds the time for wrong wiring, then takes off the time for building and
+        fixed code. Look marks do not change the time. Count every code error: 2 s each. Count every
+        cone: the page adds 5 s for each 2. Failing the Dual-Line Challenge or skipping an obstacle
+        adds no time, but count it so the big screen shows it. Run 3 is only for a tie for a prize.
       </p>
       {ties.length > 0 && (
         <p
