@@ -119,7 +119,7 @@ export const botForgeInfo = {
    * The build check on the day. The first teams to finish building (robot passes the weight and voltage check)
    * get these build points, in order. The coordinators also give look marks out of `lookMax`.
    * In Robo Sumo, build points plus look marks pick the teams that get a bye. In Robo Race, build points are
-   * seconds off the team's time, and each look mark is `raceSecondsPerLookMark` more seconds off.
+   * seconds off the team's time. Look marks never change a Robo Race time.
    * At the check the coordinators also count wrong wires and the mistakes a team found and fixed in its own code
    * (the coordinators never plant any). In Robo Race each wrong wire adds `wiringRaceSecs` and each fixed mistake
    * takes `fixRaceSecs` off. In Robo Sumo they are build points: `wiringSumoPoints` off and `fixSumoPoints` on.
@@ -127,7 +127,6 @@ export const botForgeInfo = {
   build: {
     points: [5, 2, 1],
     lookMax: 5,
-    raceSecondsPerLookMark: 1,
     wiringRaceSecs: 0.5,
     wiringSumoPoints: 1,
     fixRaceSecs: 10,
