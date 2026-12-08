@@ -15,7 +15,9 @@ import {
   validateTeam,
 } from "@/lib/bot-forge";
 import {
+  cleanCount,
   cleanLook,
+  COUNT_MAX,
   cleanPenalties,
   cleanSeconds,
   cleanSharkMarks,
@@ -464,7 +466,12 @@ async function handleJudge(
   if (action === "build" && method === "PUT") {
     if (badId) return json({ error: "Say which team." }, 400);
     const b = (await readBody(request)) ?? {};
-    const change: { done?: boolean; look?: number | null } = {};
+    const change: {
+      done?: boolean;
+      look?: number | null;
+      wiring?: number | null;
+      fixes?: number | null;
+    } = {};
     if ("done" in b) {
       if (typeof b["done"] !== "boolean")
         return json({ error: "Send done as true or false." }, 400);
@@ -476,6 +483,18 @@ async function handleJudge(
         return json({ error: `Look marks are 0 to ${botForgeInfo.build.lookMax}.` }, 400);
       change.look = look;
     }
+    for (const key of ["wiring", "fixes"] as const)
+      if (key in b) {
+        const n = b[key] === null ? null : cleanCount(b[key]);
+        if (b[key] !== null && n === null)
+          return json(
+            {
+              error: `${key === "wiring" ? "Wrong wires" : "Fixed code mistakes"} are a count from 0 to ${COUNT_MAX}.`,
+            },
+            400,
+          );
+        change[key] = n;
+      }
     const row = await store.setBuild(id, change);
     return row ? json({ build: row }) : notTeam();
   }
