@@ -190,15 +190,15 @@ describe("Robo Race times", () => {
       [3, null, null],
     ]);
   });
-  it("adds 2 s per code error, 10 s per wrong wire, and takes 10 s off per fixed code mistake", () => {
+  it("adds 2 s per code error, 0.5 s per wrong wire, and takes 10 s off per fixed code mistake", () => {
     expect(runMs({ ms: 40000, pen: pen({ code: 3 }) })).toBe(46000);
     const { rows } = raceBoard(
       [1],
       [{ team: 1, run: 1, ms: 60000, pen: pen({ code: 1 }) }],
       [{ team: 1, doneAt: null, look: 0, wiring: 2, fixes: 1 }],
     );
-    // 60 s + 2 s code error + 20 s for 2 wrong wires - 10 s for 1 fixed mistake = 72 s
-    expect(rows[0]).toMatchObject({ best: 62000, added: 20000, off: 10000, final: 72000 });
+    // 60 s + 2 s code error + 1 s for 2 wrong wires - 10 s for 1 fixed mistake = 53 s
+    expect(rows[0]).toMatchObject({ best: 62000, added: 1000, off: 10000, final: 53000 });
   });
   it("flags a tie for a prize until the tie-break run settles it", () => {
     const runs = [
