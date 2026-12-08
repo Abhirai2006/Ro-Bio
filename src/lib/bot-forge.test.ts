@@ -115,7 +115,14 @@ describe("Bot Forge rules and payment", () => {
       expect(text(slug)).toContain("Arduino IDE");
     }
     expect(text("robo-sumo")).toMatch(/byes go to the best build scores/);
-    expect(text("robo-race")).toContain("3, 2 and 1 seconds off");
+    expect(text("robo-race")).toContain("5, 2 and 1 seconds off");
+    expect(text("robo-race")).toContain("2 seconds each time: the robot's code goes wrong");
+    expect(text("robo-race")).toContain(
+      "Every wrong wire found at the build check adds 10 seconds.",
+    );
+    expect(text("robo-race")).toContain("found and fixed before your run takes 10 seconds off");
+    expect(text("robo-sumo")).toContain("Every wrong wire takes 1 build point off");
+    expect(text("robo-sumo")).toContain("The coordinators never put mistakes in your code.");
     expect(generalRules().join(" ")).not.toMatch(/may change these rules/);
   });
   it("gives Robo Race one run, the cone and Dual-Line rules, and every obstacle covered", () => {
