@@ -118,7 +118,7 @@ describe("Bot Forge rules and payment", () => {
     expect(text("robo-race")).toContain("5, 2 and 1 seconds off");
     expect(text("robo-race")).toContain("2 seconds each time: the robot's code goes wrong");
     expect(text("robo-race")).toContain(
-      "Every wrong wire found at the build check adds 10 seconds.",
+      "Every wrong wire found at the build check adds 0.5 seconds.",
     );
     expect(text("robo-race")).toContain("found and fixed before your run takes 10 seconds off");
     expect(text("robo-sumo")).toContain("Every wrong wire takes 1 build point off");
