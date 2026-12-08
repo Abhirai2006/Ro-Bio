@@ -154,7 +154,7 @@ export function StageRace({ d, t, now }: { d: StageData; t: number; now: () => n
                 {!tieBreak && mine && shown(offAt) && mine.off > 0 && (
                   <li className="stg-count-off">
                     <b>-{secs(mine.off).replace(" s", "")} s</b>
-                    <span>time off for building, looks and fixed code</span>
+                    <span>time off for building and fixed code</span>
                   </li>
                 )}
                 {shown(finalAt) && result !== null && (
