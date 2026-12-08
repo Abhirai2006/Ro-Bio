@@ -35,7 +35,11 @@ export function StageRace({ d, t, now }: { d: StageData; t: number; now: () => n
   const mine = full.rows.find((x) => x.team === r?.team);
   const withPen = saved && saved.ms !== null ? runMs(saved) : null;
   const result =
-    withPen === null || !mine ? null : tieBreak ? withPen : Math.max(0, withPen - mine.off);
+    withPen === null || !mine
+      ? null
+      : tieBreak
+        ? withPen
+        : Math.max(0, withPen + mine.added - mine.off);
 
   const get = useCallback(() => {
     if (!r) return fmtStopwatch(0);
@@ -141,10 +145,16 @@ export function StageRace({ d, t, now }: { d: StageData; t: number; now: () => n
                     </li>
                   ) : null,
                 )}
+                {!tieBreak && mine && shown(offAt) && mine.added > 0 && (
+                  <li className="stg-count-pen">
+                    <b>+{secs(mine.added).replace(" s", "")} s</b>
+                    <span>wrong wiring</span>
+                  </li>
+                )}
                 {!tieBreak && mine && shown(offAt) && mine.off > 0 && (
                   <li className="stg-count-off">
                     <b>-{secs(mine.off).replace(" s", "")} s</b>
-                    <span>time off for building and looks</span>
+                    <span>time off for building, looks and fixed code</span>
                   </li>
                 )}
                 {shown(finalAt) && result !== null && (
