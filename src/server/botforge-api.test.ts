@@ -343,6 +343,18 @@ describe("Bot Forge on the day", () => {
       judge: JUDGE,
     });
     expect(badLook.status).toBe(400);
+    // Wrong wires and fixed code mistakes are counts, kept with the build check.
+    const counted = await call(`judge/build?id=${ids[2]}`, {
+      method: "PUT",
+      body: { wiring: 2, fixes: 1 },
+      judge: JUDGE,
+    });
+    expect(counted.status).toBe(200);
+    expect(counted.data["build"]).toMatchObject({ look: 5, wiring: 2, fixes: 1 });
+    for (const body of [{ wiring: -1 }, { fixes: 21 }, { wiring: 1.5 }]) {
+      const bad = await call(`judge/build?id=${ids[0]}`, { method: "PUT", body, judge: JUDGE });
+      expect(bad.status).toBe(400);
+    }
     const drawn = await call("judge/sumo/draw", { method: "POST", body: {}, judge: JUDGE });
     const sumo = drawn.data["sumo"] as SumoState;
     expect(sumo.draw!.size).toBe(4);
