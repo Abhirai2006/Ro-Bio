@@ -265,7 +265,7 @@ export function raceBoard(
     const s = scores.get(team)!;
     const off =
       (s.points + s.look * build.raceSecondsPerLookMark + s.fixes * build.fixRaceSecs) * 1000;
-    const added = s.wiring * build.wiringRaceSecs * 1000;
+    const added = Math.round(s.wiring * build.wiringRaceSecs * 1000);
     const tb = mine.find((r) => r.run === 3);
     return {
       team,
