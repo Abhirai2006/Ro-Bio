@@ -88,7 +88,8 @@ export function MemberCard({
 }) {
   const thought = memberThought(member, squadTitle);
   const profile = profileOf(member.name);
-  const badge = member.role ?? (member.head ? "Head" : undefined);
+  const badge =
+    member.role ?? (member.head ? "Head" : member.supporting ? "Supporting" : undefined);
   const [flipped, setFlipped] = useState(false);
   const flipBtn = useRef<HTMLButtonElement>(null);
   const openBtn = useRef<HTMLAnchorElement>(null);
