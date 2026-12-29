@@ -28,7 +28,10 @@ describe("gallery and recruitment in site.ts", () => {
 
   it("lets Robo count the team photos from site.ts instead of saying they are missing", () => {
     const line = sectionLine("The core team");
-    const withPhoto = coreTeam.flatMap((s) => s.members).filter((m) => teamPhotos[m.name]).length;
+    // supporting members are not core, so their photos are not part of the count
+    const withPhoto = coreTeam
+      .flatMap((s) => s.members)
+      .filter((m) => !m.supporting && teamPhotos[m.name]).length;
     expect(line).not.toMatch(/not loaded/i);
     if (line.includes("photos so far"))
       expect(line).toContain(`${coreTeamSize} humans found, ${withPhoto} photos`);
