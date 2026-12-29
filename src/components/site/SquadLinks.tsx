@@ -2,7 +2,14 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import type { SquadSlug } from "@/lib/squad-fx";
 import { playWarp, prefersStill } from "@/lib/squad-warp";
 import { narration } from "@/lib/robo-talk";
-import { recruitment, site, squadArtPending, teamPhotos, type Squad } from "@/lib/site";
+import {
+  memberCount,
+  recruitment,
+  site,
+  squadArtPending,
+  teamPhotos,
+  type Squad,
+} from "@/lib/site";
 import "./squad-links.css";
 
 type SquadPage = Squad & { slug: SquadSlug };
@@ -217,7 +224,7 @@ export function SquadLinks({
                 {!compact && <span className="sq-about">{sq.about}</span>}
                 <span className="sq-meta font-mono">
                   {head && !compact ? `Head: ${head.name} · ` : ""}
-                  {sq.members.length} members
+                  {memberCount(sq)}
                 </span>
                 {!compact && <Faces members={sq.members} />}
               </span>
