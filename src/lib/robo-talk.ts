@@ -25,7 +25,9 @@ import {
 import { pieces, posts, sortedPosts, type Post } from "./blog";
 
 /** How many of the core team have a photo up, counted from site.ts, so the line stays true as photos arrive. */
-const withPhoto = coreTeam.flatMap((sq) => sq.members).filter((m) => teamPhotos[m.name]).length;
+const withPhoto = coreTeam
+  .flatMap((sq) => sq.members)
+  .filter((m) => !m.supporting && teamPhotos[m.name]).length;
 const faceScan =
   withPhoto >= coreTeamSize
     ? `Scanning faces... ${coreTeamSize} humans found. Every photo is in.`
@@ -345,5 +347,7 @@ export function memberThought(m: Member, squadTitle?: string): string {
   if (m.role && squadTitle) return `${who} The ${squadTitle} ${m.role}. ${dutyOf(m.role)}`.trim();
   if (m.role) return `${who} Our ${m.role}. ${dutyOf(m.role)}`.trim();
   if (m.head && squadTitle) return `${who} Heads the ${squadTitle} squad.`;
+  if (m.supporting && squadTitle)
+    return `${who} A supporting member of the ${squadTitle} squad. Works alongside the core team.`;
   return squadTitle ? `${who} In the ${squadTitle} squad.` : who;
 }
