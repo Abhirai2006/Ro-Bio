@@ -521,6 +521,7 @@ export const coreTeam: Squad[] = [
       m("Tejaswini", 4),
       m("Shrishant Bashetty", 4),
       m("Harshini", 4),
+      joined("Yashaswini J Moolya", 3, "BMRE"),
       joined("Alvia Tazeen", 3, "BMRE", true),
       joined("R T Poornesh", 1, "ECE", true),
       joined("Samarth", 1, "AIML", true),
@@ -597,6 +598,14 @@ export const teamPhotos: Record<string, string> = {
   "Deeksha B H": "/team/people/deeksha-b-h.webp",
   "Viren Biddappa K A": "/team/people/viren-biddappa-k-a.webp",
   "Preetham Gowda S R": "/team/people/preetham-gowda-s-r.webp",
+  "S Srinidhi Vas": "/team/people/s-srinidhi-vas.webp",
+  "Alvia Tazeen": "/team/people/alvia-tazeen.webp",
+  "R T Poornesh": "/team/people/r-t-poornesh.webp",
+  Samarth: "/team/people/samarth.webp",
+  "Karthik D M": "/team/people/karthik-d-m.webp",
+  "Aryan Y": "/team/people/aryan-y.webp",
+  "Jeevan G": "/team/people/jeevan-g.webp",
+  "Yashaswini J Moolya": "/team/people/yashaswini-j-moolya.webp",
 };
 
 /** LinkedIn profile links, by name. Only people who gave one in the team form are listed. */
@@ -615,6 +624,7 @@ export const teamLinkedIn: Record<string, string> = {
   "Preetham Gowda S R": "https://www.linkedin.com/in/preetham-gowda-sr-3aa8103b7",
   "Jeevan G": "https://www.linkedin.com/in/jeevan-g-shetty-31a99a385",
   "Aryan Y": "https://www.linkedin.com/in/aryan-y-65a87b3b9",
+  "Yashaswini J Moolya": "https://www.linkedin.com/in/yashaswini-moolya-77a75139b",
 };
 
 /**
