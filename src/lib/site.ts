@@ -442,6 +442,8 @@ export type Member = {
   dept: string;
   head?: boolean;
   role?: string | undefined;
+  /** A supporting member: on their squad's page with a "Supporting" badge, and not counted as core. */
+  supporting?: boolean;
 };
 /** A squad. The five working squads have their own page at /team/<slug>; Office Bearers stay on /team. */
 export type Squad = {
@@ -470,6 +472,19 @@ const m = (name: string, sem: number, dept = "BMRE", head = false, role?: string
   role,
 });
 
+/**
+ * Someone who joined after the November 2026 recruitment, with the semester they are in NOW (their own answer
+ * in the new members form). Everything shown goes through currentSem, which adds one, so one less is kept here.
+ */
+const joined = (name: string, semNow: number, dept: string, supporting = false): Member => ({
+  name,
+  sem: semNow - 1,
+  dept,
+  head: false,
+  role: undefined,
+  supporting,
+});
+
 export const coreTeam: Squad[] = [
   {
     title: "Office Bearers",
@@ -491,6 +506,7 @@ export const coreTeam: Squad[] = [
       m("Varsha Yogesh", 4, "CS&D"),
       m("Rohan", 4, "CS&D"),
       m("Shivprasad", 6, "AIML"),
+      joined("S Srinidhi Vas", 3, "CSE"),
     ],
   },
   {
@@ -505,6 +521,9 @@ export const coreTeam: Squad[] = [
       m("Tejaswini", 4),
       m("Shrishant Bashetty", 4),
       m("Harshini", 4),
+      joined("Alvia Tazeen", 3, "BMRE", true),
+      joined("R T Poornesh", 1, "ECE", true),
+      joined("Samarth", 1, "AIML", true),
     ],
   },
   {
@@ -518,6 +537,7 @@ export const coreTeam: Squad[] = [
       m("Chirag", 4),
       m("Pushkal Sai A", 4, "CS&D"),
       m("Monica S", 4),
+      joined("Aryan Y", 3, "CS&D"),
     ],
   },
   {
@@ -532,6 +552,7 @@ export const coreTeam: Squad[] = [
       m("Siddharth", 4),
       m("Deeksha B H", 4),
       m("Nishanth Rajachar", 4, "CS&D"),
+      joined("Jeevan G", 3, "CS&D", true),
     ],
   },
   {
@@ -542,6 +563,7 @@ export const coreTeam: Squad[] = [
       m("Viren Biddappa K A", 6, "BMRE", true),
       m("Yashika B Ramesh", 6),
       m("Preetham Gowda S R", 4),
+      joined("Karthik D M", 1, "BMRE"),
     ],
   },
 ];
@@ -591,6 +613,8 @@ export const teamLinkedIn: Record<string, string> = {
   "Shrishant Bashetty": "https://www.linkedin.com/in/shrishant-bashetty-5442a732a",
   "Viren Biddappa K A": "https://www.linkedin.com/in/viren-biddappa-k-a-634430304",
   "Preetham Gowda S R": "https://www.linkedin.com/in/preetham-gowda-sr-3aa8103b7",
+  "Jeevan G": "https://www.linkedin.com/in/jeevan-g-shetty-31a99a385",
+  "Aryan Y": "https://www.linkedin.com/in/aryan-y-65a87b3b9",
 };
 
 /**
@@ -923,8 +947,22 @@ export const gallery: GalleryItem[] = [
 export const squadPages = () =>
   coreTeam.filter((s): s is Squad & { slug: NonNullable<Squad["slug"]> } => !!s.slug);
 
-/** How many people are on the core team, counted from the list above. */
-export const coreTeamSize = coreTeam.reduce((n, s) => n + s.members.length, 0);
+/** How many people are on the core team, counted from the list above. Supporting members are not core. */
+export const coreTeamSize = coreTeam.reduce(
+  (n, s) => n + s.members.filter((x) => !x.supporting).length,
+  0,
+);
+
+/** What a squad's member count says: "7 members", or "7 core + 2 supporting" when it has supporting members. */
+export function memberCount(squad: Squad) {
+  const supporting = squad.members.filter((x) => x.supporting).length;
+  const core = squad.members.length - supporting;
+  return supporting ? `${core} core + ${supporting} supporting` : `${core} members`;
+}
+
+/** Head first, then core members, then supporting members; otherwise the list's own order. */
+export const byRank = (a: Member, b: Member) =>
+  Number(!!b.head) - Number(!!a.head) || Number(!!a.supporting) - Number(!!b.supporting);
 
 /** The squad someone is in, by their name exactly as it appears in `coreTeam`. */
 export const squadOf = (name: string) =>
