@@ -4,7 +4,7 @@ import { MemberCard } from "@/components/site/TeamCards";
 import { useHashSpotlight } from "@/components/site/use-hash-spotlight";
 import { SquadArt } from "@/components/site/SquadArt";
 import { SquadLinks } from "@/components/site/SquadLinks";
-import { personId, site, squadArtPending, squadPages } from "@/lib/site";
+import { byRank, memberCount, personId, site, squadArtPending, squadPages } from "@/lib/site";
 
 // /team/technical and the other squad pages. The underscore keeps this page separate from /team.
 export const Route = createFileRoute("/team_/$squad")({
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/team_/$squad")({
       return {
         meta: [{ title: "Squad not found | RO-BIO" }, { name: "robots", content: "noindex" }],
       };
-    const desc = `${sq.title} squad of RO-BIO: ${sq.about} ${sq.members.length} members.`;
+    const desc = `${sq.title} squad of RO-BIO: ${sq.about} ${memberCount(sq)}.`;
     const pending = squadArtPending.includes(sq.slug);
     const art = pending ? `${site.url}/og-image.png` : `${site.url}/team/art/${sq.slug}-1600.webp`;
     return {
@@ -43,7 +43,7 @@ function SquadPage() {
   const { squad } = Route.useLoaderData();
   useHashSpotlight();
   const others = squadPages().filter((s) => s.slug !== squad.slug);
-  const members = [...squad.members].sort((a, b) => Number(!!b.head) - Number(!!a.head));
+  const members = [...squad.members].sort(byRank);
   return (
     <>
       <section className="mx-auto max-w-6xl px-4 pt-8">
@@ -72,7 +72,7 @@ function SquadPage() {
         <div className="team-rise mt-8 max-w-3xl">
           <h1 className="text-4xl font-black leading-[1.05] md:text-6xl">{squad.title}</h1>
           <p className="mt-4 text-lg text-muted-foreground">{squad.about}</p>
-          <p className="mt-2 font-mono text-sm">{squad.members.length} members</p>
+          <p className="mt-2 font-mono text-sm">{memberCount(squad)}</p>
         </div>
       </section>
 
